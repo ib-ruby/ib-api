@@ -22,8 +22,12 @@ Extends IB::Connection
 
 Usage
 =====
-  ib.activate_plugin :order_store
+  ib.activate_plugin :process_orders, :order_store
+
   IB::OrderStore.base_dir = '/path/to/orders'  # optional
+
+Note: The :order_store plugin depends on :process_orders for order
+tracking and account_data access. Activate them in order.
 
 =end
 
@@ -37,6 +41,8 @@ Usage
 
         path = File.join(base_dir || 'clients', "#{order.account}.orders")
         entry = build_entry(order, commission_report)
+
+        Dir.mkdir(File.dirname(path)) unless Dir.exist?(File.dirname(path))
 
         if File.exist?(path)
           File.write(path, entry + "\n", mode: 'a')
