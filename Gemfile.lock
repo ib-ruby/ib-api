@@ -1,13 +1,13 @@
 PATH
   remote: .
   specs:
-    ib-api (10.33.1)
-      activemodel
-      activesupport (>= 6.0)
-      ox
-      terminal-table
+    ib-api (10.33.4)
+      activemodel (~> 7.0)
+      activesupport (~> 7.0)
+      ox (~> 2.14)
+      terminal-table (~> 3.0)
       workflow (~> 3.1)
-      zeitwerk
+      zeitwerk (~> 2.6)
 
 GEM
   remote: https://rubygems.org/
@@ -106,7 +106,7 @@ PLATFORMS
   x86_64-linux
 
 DEPENDENCIES
-  bundler
+  bundler (>= 2.0)
   guard
   guard-rspec
   ib-api!

@@ -26,19 +26,8 @@ Extends IB::Connection
       case msg
 
       when IB::Messages::Incoming::CommissionReport
-        # Commission-Reports are not assigned to a order -
+        # Commission-Reports are not assigned to an order -
         logger.info "CommissionReport -------#{msg.exec_id} :...:C: #{msg.commission} :...:P/L: #{msg.realized_pnl}-"
-        # Store executed order to file database
-        order = nil
-        account_data do |a|
-          a.orders.each do |o|
-            if o.executions.any? { |e| e.exec_id == msg.exec_id }
-              order = o
-              break
-            end
-          end
-        end
-        IB::OrderStore.store(order, msg) if order
       when IB::Messages::Incoming::OrderStatus
 
         # The order-state only links via local_id and perm_id to orders.

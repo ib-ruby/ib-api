@@ -42,4 +42,3 @@ require 'ib/contract.rb'
 require 'ib/order_condition.rb'
 #IbRuby = Ib
 #IB = Ib
-require 'ib/order_store'
