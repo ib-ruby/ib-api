@@ -507,7 +507,7 @@ module IB
             # this error is raised if the socket is closed (recvfrom returns nil)
             # a daily reset of the TWS is a typical reason for this
             if e.message.include?("undefined method '[]' for nil")
-              logger.info "Socket read error. Connection likely closed by TWS. Reconnecting."
+              logger.fatal "Socket read error. Connection likely closed by TWS. Reconnecting."
               @reader_running = false
               Thread.new{ reconnect }
             else

@@ -716,5 +716,14 @@ Format of serialisation
 
     end
 
+    # Duplicate the order, excluding order-specific identifiers so it can be
+    # placed as a fresh order. Preserves the contract association.
+    def duplicate
+      attrs = invariant_attributes.except(:local_id, :perm_id, :order_ref)
+      new_order = self.class.new(attrs)
+      new_order.contract = contract if contract
+      new_order
+    end
+
   end # class Order
 end # module IB

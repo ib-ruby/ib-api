@@ -26,8 +26,8 @@ Usage
 
   IB::OrderStore.base_dir = '/path/to/orders'  # optional
 
-Note: The :order_store plugin depends on :process_orders for order
-tracking and account_data access. Activate them in order.
+Note: The :order_store plugin auto-activates :process_orders for order
+tracking and account_data access.
 
 =end
 
@@ -61,7 +61,6 @@ tracking and account_data access. Activate them in order.
   end
 
   module OrderStorePlugin
-  protected
     def initialize_order_store!
       subscribe :CommissionReport do |msg|
         logger.info "CommissionReport -------#{msg.exec_id} :...:C: #{msg.commission} :...:P/L: #{msg.realized_pnl}-"
@@ -84,3 +83,6 @@ end
 class IB::Connection
   include IB::OrderStorePlugin
 end
+
+IB::Connection.current.activate_plugin 'process-orders'
+IB::Connection.current.initialize_order_store!
