@@ -17,7 +17,7 @@ module IB
         @contracts = {}
 
         # use combinations of these currencies for pre-defined forex contracts
-        currencies = [ "aud", "cad", "chf", "eur", "gbp", "hkd", "jpy", "nzd", "usd" ]
+        currencies = [ "aud", "cad", "chf", "eur", "gbp", "hkd", "jpy", "nzd", "usd", "sgd" ]
 
         # create pairs list from currency list
         pairs = currencies.product(currencies).
