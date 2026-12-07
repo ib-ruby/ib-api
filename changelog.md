@@ -43,6 +43,7 @@ Changelog
 |           | thread and ended the connection (Thread.abort_on_exception)
 |           | Future#to_human shows the multiplier: contracts of one symbol but of
 |           | different size (DAX and mini DAX, ESTX50 and mini ESTX50) printed the
-|           | same string 
+|           | same string
+|           | Bump to version 10.33.5 
 
 
