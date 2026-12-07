@@ -27,6 +27,22 @@ Changelog
 |           | using a state machine to organize access to advanced featurs
 
 |  7.5.2025 | Disabled verify buffer size to enable receiving historical datastreams
-|           | Removed contract#verify! in favour of #contract.verify 
+|           | Removed contract#verify! in favour of #contract.verify
+
+|  5.6.2026 | Plugin order-store: keeps the orders of an account in a file database
+| 15.6.2026 | Order#duplicate
+|           | A socket error is logged, it does not end the connection any more
+| 27.11.2026| Singapore Dollar added to the list of predefined forex contracts
+|  7.12.2026| Plugin currency-close: swaps the balance of a currency into the base
+|           | currency of the account. The currency hierarchy decides which way TWS
+|           | quotes the pair; the balance of the second leg goes into cash_qty, the
+|           | one of the first leg into total_quantity
+|           | advanced-account: alert 399 announces a live order, it is neither the
+|           | answer to the transmission nor a rejection. Pushing the openOrder echo
+|           | into an already closed queue raised ClosedQueueError in the reader
+|           | thread and ended the connection (Thread.abort_on_exception)
+|           | Future#to_human shows the multiplier: contracts of one symbol but of
+|           | different size (DAX and mini DAX, ESTX50 and mini ESTX50) printed the
+|           | same string 
 
 
