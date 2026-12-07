@@ -6,7 +6,8 @@ module IB
       super.merge :sec_type => :future, currency:'USD'
     end
     def to_human
-      "<Future: " + [symbol, expiry, currency].join(" ") + ">"
+        multiply =  "(" + multiplier.to_i.to_s + ")"
+            "<Future: " + [symbol, multiply, expiry, currency].join(" ") + ">"
     end
 
 
