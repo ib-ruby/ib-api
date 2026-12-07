@@ -146,7 +146,11 @@ Example
     ### Handle Error messages
     ### Default action:  log message and raise IB::TransmissionError
     sa = ib.subscribe( :Alert ) do | msg |
-      if msg.error_id == the_local_id
+      # 399 is the order message: TWS announces a live order and its warnings with
+      # it ("order size below the IdealPro minimum" i.e.). It is neither the answer
+      # to the transmission nor a rejection, so it has neither to close the queue
+      # nor to be kept as the reason of a failure
+      if msg.error_id == the_local_id && msg.code != 399
         wrong_order =  msg.message
         if msg.code == 110 #  The price does not confirm to the minimum price variation for this contract
           if auto_adjust
@@ -165,11 +169,15 @@ Example
         ].include? msg.code
           ib.logger.error msg.message
         end
-          q.close   # closing the queue indicates that no order was transmitted
+          q.close unless q.closed?   # closing the queue indicates that no order was transmitted
       end
     end
-    # transfer the received openOrder to the queue
-    sb = ib.subscribe( :OpenOrder ){|m| q << m.order if m.order.local_id.to_i == the_local_id.to_i }
+    # transfer the received openOrder to the queue.
+    # TWS answers an order with an alert (399) before the openOrder echo, so this
+    # subscriber regularly runs into an already closed queue. Pushing into a closed
+    # queue raises ClosedQueueError here, in the reader thread, which kills the
+    # connection (Thread.abort_on_exception)
+    sb = ib.subscribe( :OpenOrder ){|m| q << m.order if !q.closed? && m.order.local_id.to_i == the_local_id.to_i }
     #  modify order (parameter)
     order.account =  account  # assign the account_id to the account-field of IB::Order
     self.orders.save_insert order, :order_ref
@@ -188,8 +196,14 @@ Example
     loop do
       the_local_id = ib.place_order order, contract  # return the local_id
       # if transmit is false, just include the local_id in the order-record
-      Thread.new{  if order.transmit  || order.what_if  then sleep 1 else sleep 0.001 end ;  q.close }
-      tws_answer = q.pop
+      Thread.new{  if order.transmit  || order.what_if  then sleep 1 else sleep 0.001 end ;  q.close unless q.closed? }
+      # a closed queue is the agreed signal for "no order received", the branch
+      # below reads the reason; pop would raise ClosedQueueError here
+      tws_answer = begin
+                     q.pop
+                   rescue ClosedQueueError
+                     nil
+                   end
 
       adjust_price = ->(p) do
         if order.action == :sell
