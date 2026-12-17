@@ -5,11 +5,15 @@ module IB
 
       TickByTick =  def_message [99, 0], [:ticker_id, :int ],
       [ :tick_type, :int],
-      [ :time, :int_date ]
+      [ :time, :string ]
 
       ## error messages: (10189) "Failed to request tick-by-tick data:Historical data request pacing violation"
       #
       class TickByTick
+        class InvalidTimestamp < IB::Error; end
+
+        UNSET_INTEGER = '2147483647'.freeze
+
         using IB::Support  # extended Array-Class  from abstract_message
         def resolve_mask
           @data[:mask].present? ? [ @data[:mask] & 1 , @data[:mask] & 2  ] : []
@@ -17,6 +21,14 @@ module IB
 
         def load
           super
+          # Live ticks carry ten-digit Unix seconds. Using read_int_date here
+          # would also try to parse zero and other small values as calendar dates.
+          seconds = @data[:time].to_s
+          unless /\A[1-9][0-9]{9}\z/.match?(seconds) && seconds != UNSET_INTEGER
+            raise InvalidTimestamp, 'Invalid TickByTick timestamp'
+          end
+          @data[:time] = Time.at(seconds.to_i)
+
           case @data[:tick_type ]
                       when 0
                         # do nothing
