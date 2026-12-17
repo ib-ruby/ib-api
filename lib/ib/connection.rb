@@ -555,7 +555,10 @@ module IB
         error "Got unsupported message #{msg_id}", :reader  unless Messages::Incoming::Classes[msg_id]
         error "Something strange happened - Reader has to be restarted" , :reader, true if msg_id.to_i.zero?
         begin
-        msg = Messages::Incoming::Classes[msg_id].new(the_decoded_message)
+          msg = Messages::Incoming::Classes[msg_id].new(the_decoded_message)
+        rescue Messages::Incoming::TickByTick::InvalidTimestamp
+          warn_invalid_tick_timestamp
+          next
         rescue IB::TransmissionError 
           logger.fatal { the_decoded_message } 
           raise
@@ -576,6 +579,14 @@ module IB
           end
         end
       end
+    end
+
+    def warn_invalid_tick_timestamp
+      now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      return if @last_tick_warning && now - @last_tick_warning < 60
+
+      @last_tick_warning = now
+      logger.warn 'Skipping TickByTick with invalid timestamp'
     end
 
     def random_id
