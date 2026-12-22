@@ -173,6 +173,9 @@ module IB
     end
 
     # Defined in Contract, not BAG subclass to keep code DRY
+    # The number of ComboLeg fields is message dependent: orders need the extended
+    # 8 fields, RequestMarketData only con_id, ratio, action, exchange. Callers
+    # needing the order layout pass no context (see Order#serialize_combo_legs).
     def serialize_legs *fields    # :nodoc:
       case
       when !bag?
@@ -180,7 +183,8 @@ module IB
       when combo_legs.empty?
         [0]
       else
-        [combo_legs.size, combo_legs.map{|x| x.serialize :extended} ]
+        leg_fields = fields.empty? ? [:extended] : fields
+        [combo_legs.size, combo_legs.map{|x| x.serialize(*leg_fields) } ]
       end
     end
 
