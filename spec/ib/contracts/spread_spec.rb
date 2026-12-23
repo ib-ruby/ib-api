@@ -65,7 +65,7 @@ RSpec.describe "IB::Spread" do
         it_behaves_like "serialize limit order fields"
         it_behaves_like "serialize two Combo-legs"
         it { expect( subject.serialize_combo_legs(the_spread) ).to eq [ the_spread.serialize_legs,
-                                                           0 ,[], 0 , [] ] }
+                                                           0 , 0 ] }
                                                    # leg-prices  + combo-params
 
 
