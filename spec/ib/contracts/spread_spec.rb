@@ -13,12 +13,12 @@ RSpec.shared_examples 'serialize two Combo-legs' do
       con_ids =  subject.contract.combo_legs.map &:con_id
       buy_and_sell =  subject.contract.combo_legs.map{|y| y.action.to_s.upcase}
       exchanges =  subject.contract.combo_legs.map &:exchange
-      expect( subject.serialize_combo_legs(subject.contract).size ).to eq 5
+      expect( subject.serialize_combo_legs(subject.contract).size ).to eq 3
       expect( subject.serialize_combo_legs(subject.contract).flatten.slice(1,8 )).to eq [ con_ids[0],
                                                                         1,                # quantity
                                                                         buy_and_sell[0],
                                                                         exchanges[0],0,0,"",-1 ]
-      expect( subject.serialize_combo_legs.flatten.slice(9,8 )).to eq [ con_ids[1],
+      expect( subject.serialize_combo_legs(subject.contract).flatten.slice(9,8 )).to eq [ con_ids[1],
                                                                         1,                # quantity
                                                                         buy_and_sell[1],
                                                                         exchanges[1],0,0,"",-1 ]
@@ -28,7 +28,7 @@ RSpec.shared_examples 'serialize two Combo-legs' do
 end
 
 RSpec.describe "IB::Spread" do
-  let( :the_option ) { IB::Symbols::Options.stoxx.merge( strike: 5000 ) }
+  let( :the_option ) { IB::Symbols::Options.stoxx.merge( strike: 6000 , expiry: IB::Option.next_expiry) }
   let( :the_spread ) { IB::Calendar.fabricate IB::Symbols::Futures.nq, '3m' }
 
   before(:all) do

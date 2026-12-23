@@ -216,7 +216,7 @@ module IB
                     :currency, :expiry,  :strike,   :local_symbol, :last_trading_day,
                 :multiplier,  :primary_exchange, :trading_class, :description ]
       new_contract= self.class.new( invariant_attributes.select{|k,_| the_attributes.include? k }
-                                                        .transform_values{|v| v.is_a?(Numeric)? v : v.to_s.upcase } )
+                                                        .transform_values{|v| v.is_a?(String) ? v.upcase : v} )
       new_contract[:description] = if @description.present?
                                      @description
                                    elsif contract_detail.present?

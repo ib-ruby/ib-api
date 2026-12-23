@@ -32,8 +32,10 @@ module IB
                     [:contract_detail, :time_zone, :string],
                     [:contract_detail, :trading_hours, :string],
                     [:contract_detail, :liquid_hours, :string],
-                    [:contract_detail, :ev_rule, :decimal],
-                    [:contract_detail, :ev_multipler, :string],
+                    # evRule is a String ("aussieBond:YearsToExpiration=3"), evMultiplier
+                    # a double; reading them the other way round truncates both.
+                    [:contract_detail, :ev_rule, :string],
+                    [:contract_detail, :ev_multipler, :decimal],
                     [:contract_detail, :sec_id_list,:hash],
                     [:contract_detail, :agg_group, :int ],
                     [:contract_detail, :under_symbol, :string ],
@@ -96,8 +98,8 @@ module IB
         [:contract_detail, :valid_next_option_partial, :string],
         [:contract_detail, :notes, :string],
         [:contract_detail, :long_name, :string],
-        [:contract_detail, :ev_rule, :decimal],
-        [:contract_detail, :ev_multipler, :string],
+        [:contract_detail, :ev_rule, :string],
+        [:contract_detail, :ev_multipler, :decimal],
         [:sec_id_list_count, :int]
 
     end # module Incoming

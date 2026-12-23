@@ -15,7 +15,7 @@ RSpec.describe "IB::Calendar" do
     close_connection
   end
 
-  let ( :the_option ){ IB::Symbols::Options.stoxx.merge strike: 4800, right: :call, trading_class: 'OESX' }
+  let ( :the_option ){ IB::Symbols::Options.stoxx.merge strike: 6100, right: :call, trading_class: 'OESX' }
 
   context "initialize with master-option and second expiry" do
     subject { IB::Calendar.fabricate the_option,  IB::Option.next_expiry( Date.today + 30 ) }
@@ -26,7 +26,7 @@ RSpec.describe "IB::Calendar" do
 
   context "initialize with underlying, strike and distance of the two legs"  do
     subject{ IB::Calendar.build( from: IB::Symbols::Index.stoxx,
-                                 strike: 4900,
+                                 strike: 6100,
                                  right: :put,
                                  trading_class: 'OESX',
                                  front:  IB::Option.next_expiry ,

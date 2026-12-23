@@ -1,7 +1,7 @@
 require 'combo_helper'
-STRIKE_ESTX =  4800   # fill in an appropiate strike for EuroStoxx 
-STRIKE_ES = 5800      # same for ES-Future
-STRIKE_WFC =  70      # same for Wells Fargo
+STRIKE_ESTX =  6100   # fill in an appropiate strike for EuroStoxx 
+STRIKE_ES = 7400      # same for ES-Future
+STRIKE_WFC =  78      # same for Wells Fargo
 RSpec.describe "IB::Straddle" do
   let ( :the_option ){ IB::Option.new  symbol: :Estx50, right: :put, strike: STRIKE_ESTX, expiry: IB::Option.next_expiry }
   let ( :the_bag ){ IB::Symbols::Combo::stoxx_straddle }

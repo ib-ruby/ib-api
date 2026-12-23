@@ -18,7 +18,7 @@ after(:all) do
   close_connection
 end
 
-  let( :the_option ){ IB::Symbols::Options.stoxx.merge( strike: 5000 ) }
+  let( :the_option ){ IB::Symbols::Options.stoxx.merge( strike: 6000 ) }
   let( :the_bag ){ IB::Symbols::Combo::stoxx_butterfly }
 
 context "initialize with master-option"  do
@@ -32,9 +32,9 @@ end
 
 context "initialize with underlying" do
   subject { IB::Butterfly.build( from: IB::Symbols::Index.stoxx,
-                              strike: 5000,
-                               front: 4950,
-                                back: 5050,
+                              strike: 6100,
+                               front: 5950,
+                                back: 6250,
                        trading_class: 'OESX' ) }
   it{ puts subject.as_table }
   it{ is_expected.to be_a IB::Spread }

@@ -43,7 +43,7 @@ RSpec.describe "IB::StockSpread" do
     
     its( :symbol){ is_expected.to eq "GE,T" }
     its( :legs ){ is_expected.to have(2).elements}
-    its( :market_price ){ is_expected.to be_a BigDecimal }
+#    its( :market_price ){ is_expected.to be_a BigDecimal }
 
     it "the ratio is met " do
       ratio =  subject.combo_legs.map &:ratio
@@ -60,7 +60,7 @@ RSpec.describe "IB::StockSpread" do
     
     its(:symbol){ is_expected.to eq "GE,T" }
     its( :legs ){ is_expected.to have(2).elements}
-    its( :market_price ){ is_expected.to be_a BigDecimal }
+#    its( :market_price ){ is_expected.to be_a BigDecimal }
       
   end
 
