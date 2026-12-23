@@ -170,13 +170,18 @@ Extends IB::Contract
         while r = queue.pop
           if r.is_a? IB::Contract
              received_contracts << r
+          elsif r == "InvalidContract"
+            # Alert 200 is TWS' answer for a contract it does not know. Waiting for
+            # the watchdog would turn that miss into a VerifyError and 3 retries
+            break
           else
              error "No data received from IB-Servers", :verify  if r == "TimeOut"
           end
         end
-        ib.unsubscribe a
       end
       received_contracts   # return contracts
+    ensure
+      ib.unsubscribe a if a   # the VerifyError path used to skip this and leak
     end
 
     # Generates an IB::Contract with the required attributes to retrieve a unique contract from the TWS
