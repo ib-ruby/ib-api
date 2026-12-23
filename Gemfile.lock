@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    ib-api (10.33.4)
+    ib-api (10.33.5)
       activemodel (~> 7.0)
       activesupport (~> 7.0)
       ox (~> 2.14)
