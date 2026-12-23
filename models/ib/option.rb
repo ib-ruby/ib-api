@@ -126,7 +126,10 @@ module IB
       error "Next-Expiry: Not a valid date: #{base}" if base_date.nil?
         friday =  5
         base_wday  =  base_date.wday
-        b= base_date + ( friday > base_wday ? friday - base_wday : 7 - base_wday + friday ) +  14
+        # (5 - wday) % 7 is the first Friday of the month; the conditional form
+        # used here before returned the second Friday whenever the 1st was a
+        # Friday itself, turning the third-Friday result into the fourth.
+        b= base_date + ( (friday - base_wday) % 7 ) +  14
 
         if b < base
           next_expiry base.then{| y | a = y + 25; a.strftime "%Y%m01" }
