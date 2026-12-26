@@ -89,6 +89,20 @@ RSpec.describe IB::Protobuf do
     end
   end
 
+  describe IB::Protobuf::MessageAdapter do
+    it "converts account value keys to symbols" do
+      account_value = described_class.wrap(6, ::Protobuf::AccountValue.new(
+        key: "NetLiquidation", value: "100.0", currency: "USD", accountName: "DU123"
+      ))
+      account_summary = described_class.wrap(63, ::Protobuf::AccountSummary.new(
+        reqId: 3, account: "DU123", tag: "ExcessLiquidity", value: "50.0", currency: "USD"
+      ))
+
+      expect(account_value.account_value.key).to eq(:NetLiquidation)
+      expect(account_summary.account_value.key).to eq(:ExcessLiquidity)
+    end
+  end
+
   describe IB::Protobuf::Requests do
     it "omits an unspecified account-update model code" do
       request = described_class.build(:request_account_updates_multi, request_id: 42)

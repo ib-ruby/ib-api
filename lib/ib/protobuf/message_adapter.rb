@@ -19,7 +19,7 @@ module IB
         when 3 then order_status(message)
         when 4 then alert(message)
         when 5 then open_order(message)
-        when 6 then { account_value: { key: message.key, value: message.value, currency: message.currency }, account: message.accountName }
+        when 6 then { account_value: { key: message.key.to_sym, value: message.value, currency: message.currency }, account: message.accountName }
         when 7 then portfolio_value(message)
         when 8 then { time_stamp: message.timeStamp }
         when 9 then { local_id: message.orderId }
@@ -356,7 +356,7 @@ module IB
           request_id: message.reqId,
           account: message.account,
           account_value: {
-            key: message.tag,
+            key: message.tag.to_sym,
             value: message.value,
             currency: message.currency
           }

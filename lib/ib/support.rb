@@ -32,11 +32,7 @@ module IB
       return nil if i.blank?
       d = i.to_d
       return nil unless d.is_a?(Numeric) && d < IB::TWS_MAX
-      if d == d.to_i
-        d.to_i
-      else
-        d.to_f
-      end
+      d
     end
 
     alias read_decimal_max read_decimal
