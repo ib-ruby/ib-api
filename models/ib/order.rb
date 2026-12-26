@@ -611,17 +611,16 @@ Format of serialisation
 
    def serialize_peg_best_and_mid
      return [] unless server_version >= KNOWN_SERVERS[:min_server_ver_pegbest_pegmid_offsets]
-     a =  []
+
+     a = []
      send_mid_offsets = false
-     a << min_trade_qty  if contract.exchange == 'IBKRATS'
-     if order.type == :pegged_to_best
+     a << min_trade_qty if contract&.exchange == 'IBKRATS'
+     if order_type == :pegged_to_best
        a << min_compete_size
        a << compete_against_best_offset
-       send_mid_offsets = true if compete_against_best_offset.nil? # TODO: float max?
+       send_mid_offsets = true if compete_against_best_offset.nil?
      end
-     if order.type == :pegged_to_midpoint
-       send_mid_offsets = true
-     end
+     send_mid_offsets = true if order_type == :pegged_to_midpoint
      if send_mid_offsets
        a << mid_offset_at_whole
        a << mid_offset_at_half
@@ -656,11 +655,8 @@ Format of serialisation
         # TODO: compare more attributes!
         end
 
-    def to_s #human
-      "<Order:" + instance_variables.map do |key|
-        value = instance_variable_get(key)
-        " #{key}=#{value}" unless value.nil? || value == '' || value == 0
-      end.compact.join(',') + " >"
+    def to_s
+      to_human
     end
 
     def to_human
