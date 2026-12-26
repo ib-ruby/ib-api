@@ -21,7 +21,7 @@ def request_con_id  sample: SAMPLE
     ib.send_message :RequestContractDetails, contract: sample
     ib.wait_for :ContractDetailsEnd
 
-    ib.received[:ContractData].contract.map &:con_id  # return an array of con_id's
+    ib.received[:ContractDetails].map { |message| message.contract.con_id }  # return an array of con_id's
 
 end
 

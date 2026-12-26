@@ -89,6 +89,20 @@ RSpec.describe IB::Protobuf do
     end
   end
 
+  describe IB::Protobuf::Requests do
+    it "omits an unspecified account-update model code" do
+      request = described_class.build(:request_account_updates_multi, request_id: 42)
+
+      expect(request.to_h).to eq(reqId: 42, account: "ALL", ledgerAndNLV: false)
+    end
+
+    it "preserves an explicit account-update model code" do
+      request = described_class.build(:request_account_updates_multi, request_id: 42, model_code: "Core")
+
+      expect(request.to_h).to include(modelCode: "Core")
+    end
+  end
+
   describe IB::Protobuf::Models do
     it "converts existing project models to official field values" do
       contract = IB::Stock.new(symbol: "GE", exchange: "SMART", currency: "USD")

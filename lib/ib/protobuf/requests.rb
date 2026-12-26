@@ -54,7 +54,7 @@ module IB
         when :request_positions_multi
           { reqId: id(data), account: data.fetch(:account, "ALL"), modelCode: data[:model_code].to_s }
         when :request_account_updates_multi
-          { reqId: id(data), account: data.fetch(:account, "ALL"), modelCode: data[:model_code].to_s, ledgerAndNLV: !!data[:ledger_and_nlv] }
+          { reqId: id(data), account: data.fetch(:account, "ALL"), modelCode: data[:model_code].presence, ledgerAndNLV: !!data[:ledger_and_nlv] }.compact
         when :request_news_bulletins
           { allMessages: !!data[:all_messages] }
         when :request_news_article

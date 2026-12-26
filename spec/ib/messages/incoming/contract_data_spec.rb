@@ -23,7 +23,7 @@ RSpec.describe IB::Messages::Incoming::ContractData do
 #     let( :the_message ){ IB::Connection.current.received[:ContractData].first  }
 #   end
     context "Basics" do
-      subject{  IB::Connection.current.received[:ContractDetails].contract.last }
+      subject{  IB::Connection.current.received[:ContractDetails].last.contract }
 
       it_behaves_like 'a complete Contract Object'
       its( :sec_type ){is_expected.to eq :stock}
