@@ -1,3 +1,5 @@
+require "rexml/document"
+
 module IB
   module Messages
     module Incoming
@@ -14,10 +16,12 @@ module IB
 
         class ReceiveFA
           def accounts
-            if( a= xml[:ListOfAccountAliases][:AccountAlias]).is_a? Array
-              a.map{|x| Account.new x }
-            elsif a.is_a? Hash      ## only one account (soley financial advisor)
-              [ Account.new( a ) ]
+            document = xml.is_a?(String) ? REXML::Document.new(xml) : xml
+            document.elements.to_a("//AccountAlias").map do |node|
+              Account.new(
+                account: node.elements["account"]&.text,
+                alias: node.elements["alias"]&.text
+              )
             end
           end
 

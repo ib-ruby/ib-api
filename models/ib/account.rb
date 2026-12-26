@@ -22,10 +22,7 @@ module IB
     has_many :focuses
 
     def default_attributes
-      super.merge account: 'X000000'
-      super.merge alias: ''
-      super.merge type: 'Account'
-      super.merge connected: false
+      super.merge account: 'X000000', alias: '', type: 'Account', connected: false
     end
 
     def logger  #nodoc#

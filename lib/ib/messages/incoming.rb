@@ -146,6 +146,39 @@ module IB
 
 
       RequestManagedAccounts = def_message 17
+      VerifyMessageApi = def_message 65, [:request_id, :int], [:api_data, :string]
+      VerifyCompleted = def_message 66, [:request_id, :int]
+      DisplayGroupList = def_message 67, [:request_id, :int], [:display_group, :string]
+      DisplayGroupUpdated = def_message 68, [:request_id, :int], [:display_group, :string]
+      SoftDollarTiers = def_message 77, [:request_id, :int], [:tiers, :array]
+      FamilyCodes = def_message 78, [:family_codes, :array]
+      SymbolSamples = def_message 79, [:symbol_samples, :array]
+      SmartComponents = def_message 82, [:smart_components, :array]
+      NewsArticle = def_message 83, [:request_id, :int], [:article_type, :int], [:article_text, :string]
+      TickNews = def_message 84, [:ticker_id, :int], [:tick_type, :int], [:news_source, :string], [:headline, :string], [:extra_data, :string]
+      NewsProviders = def_message 85, [:news_providers, :array]
+      HistoricalNews = def_message 86, [:request_id, :int], [:provider_code, :string], [:article_id, :string], [:headline, :string]
+      HistoricalNewsEnd = def_message 87, [:request_id, :int]
+      RerouteMarketDataRequest = def_message 91, [:req_id, :int], [:con_id, :int], [:exchange, :string]
+      RerouteMarketDepthRequest = def_message 92, [:req_id, :int], [:con_id, :int], [:exchange, :string]
+      MarketRule = def_message 93, [:market_rule_id, :int], [:price_increments, :array]
+      PnL = def_message 94, [:request_id, :int], [:position, :decimal], [:daily_pnl, :decimal], [:unrealized_pnl, :decimal]
+      PnLSingle = def_message 95, [:request_id, :int], [:position, :decimal], [:daily_pnl, :decimal], [:unrealized_pnl, :decimal]
+      HistoricalTicks = def_message 96, [:request_id, :int], [:ticks, :array]
+      HistoricalTicksBidAsk = def_message 97, [:request_id, :int], [:ticks, :array]
+      HistoricalTicksLast = def_message 98, [:request_id, :int], [:ticks, :array]
+      OrderBound = def_message 100, [:order_id, :int], [:api_client_id, :int], [:perm_id, :int]
+      CompletedOrder = def_message 101, [:order, :hash], [:contract, :hash]
+      CompletedOrdersEnd = def_message 102
+      ReplaceFAEnd = def_message 103, [:request_id, :int], [:text, :string]
+      WshMetaData = def_message 104, [:request_id, :int]
+      WshEventData = def_message 105, [:request_id, :int]
+      HistoricalSchedule = def_message 106, [:request_id, :int]
+      UserInfo = def_message 107, [:user_id, :string]
+      ConfigResponse = def_message 110, [:config, :string]
+      UpdateConfigResponse = def_message 111, [:config, :string]
+      HistoricalDataEnd = def_message 108, [:request_id, :int], [:start_date, :string], [:end_date, :string]
+      CurrentTimeInMillis = def_message 109, [:time, :int]
       AccountSummaryEnd = def_message 64
 
       PositionDataEnd = def_message 62

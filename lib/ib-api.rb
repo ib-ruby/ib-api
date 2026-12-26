@@ -26,6 +26,12 @@ loader.ignore("#{__dir__}/ib/errors.rb")
 loader.ignore("#{__dir__}/ib/order_condition.rb")
 loader.ignore("#{__dir__}/ib/messages/outgoing/old-place-order.rb")
 loader.ignore("#{__dir__}/ib/messages/outgoing/new-place-order.rb")
+loader.ignore("#{__dir__}/ib/protobuf.rb")
+loader.ignore("#{__dir__}/ib/protobuf/messages.rb")
+loader.ignore("#{__dir__}/ib/protobuf/message_ids.rb")
+loader.ignore("#{__dir__}/ib/protobuf/message_adapter.rb")
+loader.ignore("#{__dir__}/ib/protobuf/requests.rb")
+loader.ignore("#{__dir__}/ib/protobuf/messages")
 #loader.ignore("#{__dir__}/models")
 loader.inflector.inflect(
                          "ib" => "IB",
@@ -40,5 +46,6 @@ loader.eager_load
 #require 'requires'
 require 'ib/contract.rb'
 require 'ib/order_condition.rb'
+require 'ib/protobuf'
 #IbRuby = Ib
 #IB = Ib

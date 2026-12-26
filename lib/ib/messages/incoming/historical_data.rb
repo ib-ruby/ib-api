@@ -34,6 +34,12 @@ module IB
         attr_accessor :results
         using IB::Support  # extended Array-Class  from abstract_message
 
+        def results
+          return @data[:results] if @data.key?(:results)
+
+          @results ||= Array.new(@data[:count] || 0) { |index| @data[:results]&.fetch(index, nil) }.compact
+        end
+
         def load
           super
 
