@@ -44,6 +44,35 @@ Changelog
 |           | Future#to_human shows the multiplier: contracts of one symbol but of
 |           | different size (DAX and mini DAX, ESTX50 and mini ESTX50) printed the
 |           | same string
-|           | Bump to version 10.33.5 
+|           | Bump to version 10.33.5
+
+| 27.12.2026 | **Protobuf transport.** The socket talks the protobuf protocol of the
+              IB-API: 4-byte length + 4-byte message-id + protobuf payload. The 200
+              generated message-classes live in `lib/ib/protobuf/messages`, the
+              id-tables in `lib/ib/protobuf/message_ids.rb`.
+|           | The text protocol is removed. `Protobuf::Frame.decode` refuses a server
+              version below 201, so a Gateway/TWS which does not speak protobuf is
+              rejected at the handshake instead of silently misinterpreted.
+|           | Incoming frames are decoded and adapted into the known
+              `IB::Messages::Incoming` classes, thus `subscribe`, `wait_for` and the
+              `received`-buffer keep their behaviour. The buffer is opt-in now:
+              `IB::Connection.new received: true` (or `ib.received = true`).
+|           | 56 outgoing requests have protobuf serializers; a request which is not
+              wired yet raises `IB::TransmissionError` and can be sent through
+              `IB::Protobuf::Client#send` directly.
+|           | Connection#send_message, #place_order, #modify_order, #cancel_order are
+              the only transmission primitives. The order-flow plugin is deleted - its
+              `#place`/`#modify` duplicated Connection and were dead. The account-centric
+              verbs are Advanced#add (`place`) and Advanced#close, both taking the
+              what-if-gate `margin:`; `Order#check_margin` is replaced by
+              `preview(order:, contract:).order_state.forecast`.
+|           | Plugin alerts: single entry point `alerts`, the responses are defined in
+              `plugins/ib/alerts/{base,gateway,order}-alerts.rb`
+|           | ScannerData announces the end of a scan by an own message, the whole
+              result-set is carried by the ScannerData message itself.
+|           | Orders which are recycled from a TWS-answer carry `transmit == false` and
+              have to be set to true before re-transmission.
+|           | Version 1054.1 - the version number names the API-release whose protobuf
+              definitions are shipped 
 
 
