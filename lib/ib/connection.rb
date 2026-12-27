@@ -6,6 +6,9 @@ module IB
 
     mattr_accessor :current
 
+    # headroom for the monotonic request-id counter
+    REQUEST_ID_BASE = 100_000
+
     attr_accessor :socket, :next_local_id, :client_id, :server_version,
                   :client_version, :host, :port, :plugins
     alias next_order_id next_local_id
@@ -90,6 +93,15 @@ module IB
       @next_local_id
     ensure
       @protobuf_client.unsubscribe(subscription) if subscription
+    end
+
+    # Requests which are answered by ticks must not repeat an id, otherwise the response
+    # of an older request is handed to the newer one.
+    def next_request_id
+      @request_id_lock ||= Mutex.new
+      @request_id_lock.synchronize do
+        @next_request_id = (@next_request_id || REQUEST_ID_BASE) + 1
+      end
     end
 
     def subscribe(*args, &block)

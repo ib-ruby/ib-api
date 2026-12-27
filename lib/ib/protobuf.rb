@@ -131,7 +131,7 @@ module IB
           conId: positive_or_zero_integer(contract[:con_id]),
           symbol: nonempty(contract[:symbol]),
           secType: contract_sec_type(contract),
-          lastTradeDateOrContractMonth: nonempty(contract[:expiry] || contract[:last_trading_day]),
+          lastTradeDateOrContractMonth: contract_expiry(contract[:expiry] || contract[:last_trading_day]),
           strike: float_or_nil(contract[:strike]),
           right: nonempty(contract[:right]),
           multiplier: float_or_nil(contract[:multiplier]),
@@ -149,6 +149,24 @@ module IB
       def contract_sec_type(contract)
         value = contract[:sec_type]
         IB::CODES.fetch(:sec_type).fetch(value) { nonempty(value) }
+      end
+
+      # TWS takes yyyyMM or yyyyMMdd here, while the models hand the expiry over as a
+      # String in either form (verify, OSI codes), as "YYYY-MM-DD" (Option#next_expiry)
+      # or as a Date/Time (SecDefOptParams expirations).
+      def contract_expiry(value)
+        value = nonempty(value)
+        return nil if value.nil?
+        return value.strftime("%Y%m%d") if value.respond_to?(:strftime)
+
+        text = value.to_s
+        return text if text.match?(/\A\d{6}(\d{2})?\z/)
+
+        begin
+          Date.parse(text).strftime("%Y%m%d")
+        rescue Date::Error
+          text
+        end
       end
 
       def nonempty(value)

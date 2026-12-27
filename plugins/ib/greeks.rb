@@ -41,7 +41,7 @@ Provides Option.request_greeks and
        the_id  =  nil
        # subscribe to TickPrices
        s_id = tws.subscribe(:TickSnapshotEnd) { |msg| queue.push(true)  if msg.ticker_id == the_id  }
-       e_id = tws.subscribe(:Alert){|x| queue.push(false)  if [200,353].include?( x.code) && x.error_id == the_id }
+       e_id = tws.subscribe(:Alert){|x| queue.push( x.code )  if [200,353,354].include?( x.code) && x.error_id == the_id }
        t_id = tws.subscribe( :TickSnapshotEnd, :TickPrice, :TickString, :TickSize, :TickGeneric, :MarketDataType, :TickRequestParameters  ) {|msg| msg }
        # TWS Error 200: No security definition has been found for the request
        # TWS Error 354: Requested market data is not subscribed.
@@ -76,9 +76,9 @@ Provides Option.request_greeks and
          the_id = tws.send_message :RequestMarketData,  contract: self , snapshot: true
 
          result = queue.pop
-         # reduce :close_price delayed_close  to close a.s.o
-         if result == false
-           Connection.logger.info{ "#{to_human} --> No Marketdata received " }
+         if result.is_a?(Integer)
+           Connection.logger.info{ "#{to_human} --> No Marketdata received (#{result}) " }
+           break if result == 200   # TWS does not know the contract -- repeating the request cannot help
          else
            self.misc =  tickdata if thread  # store internally if in thread modus
          end
@@ -94,6 +94,14 @@ Provides Option.request_greeks and
        th.join
        greek
      end
+   end
+
+   # Fetch the Greeks and return the OptionDetail, or whatever the block makes of it
+   #
+   # IB::Symbols::Options.aapl.greeks{ |detail| detail.greeks }
+   def greeks **options, &block
+     detail = request_greeks( **options )
+     block ? block.call( detail ) : detail
    end
  end
  class Option

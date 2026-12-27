@@ -503,15 +503,23 @@ module IB
           ticker_id: message.reqId,
           tick_type: message.tickType,
           tick_attribute: message.tickAttrib,
-          implied_volatility: message.impliedVol.to_d,
-          delta: message.delta.to_d,
-          option_price: message.optPrice.to_d,
-          pv_dividend: message.pvDividend.to_d,
-          gamma: message.gamma.to_d,
-          vega: message.vega.to_d,
-          theta: message.theta.to_d,
-          under_price: message.undPrice.to_d
+          implied_volatility: computed(message.impliedVol, -1),
+          delta: computed(message.delta, -2),
+          option_price: computed(message.optPrice, -1),
+          pv_dividend: computed(message.pvDividend, -1),
+          gamma: computed(message.gamma, -2),
+          vega: computed(message.vega, -2),
+          theta: computed(message.theta, -2),
+          under_price: computed(message.undPrice, -1)
         }
+      end
+
+      # TickOptionComputation reports -1 / -2 and below for values it did not compute.
+      # The text decoder discarded those through its decimal_limit_1 / decimal_limit_2
+      # field types (Support#read_decimal_limit_1), which the protobuf fields bypass.
+      def computed(value, limit)
+        value = value.to_d
+        value <= limit ? nil : value
       end
 
       def scanner_data(message)

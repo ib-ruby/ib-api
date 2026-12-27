@@ -119,6 +119,26 @@ RSpec.describe IB::Protobuf do
       expect(adapted.strikes).to eq([70.5.to_d, 75.to_d])
     end
 
+    it "reports option computations which TWS did not compute as nil" do
+      uncomputed = ::Protobuf::TickOptionComputation.new(
+        reqId: 3, tickType: 83, tickAttrib: 0, impliedVol: -1.0, delta: -2.0, optPrice: -1.0,
+        pvDividend: -1.0, gamma: -2.0, vega: -2.0, theta: -2.0, undPrice: -1.0
+      )
+      computed = ::Protobuf::TickOptionComputation.new(
+        reqId: 3, tickType: 83, tickAttrib: 0, impliedVol: 0.68, delta: 0.99, optPrice: 196.24,
+        pvDividend: -1.0, gamma: 1.0e-8, vega: 7.4e-7, theta: -0.018, undPrice: 345.77
+      )
+
+      expect(described_class.wrap(21, uncomputed).data
+                                        .values_at(:implied_volatility, :delta, :option_price, :pv_dividend, :gamma, :vega, :theta, :under_price))
+        .to eq([nil] * 8)
+
+      values = described_class.wrap(21, computed).data
+      expect(values[:option_price]).to eq(196.24.to_d)
+      expect(values[:delta]).to eq(0.99.to_d)
+      expect(values[:pv_dividend]).to be_nil
+    end
+
     it "preserves open-order clearing, margin, commission, and condition fields" do
       message = ::Protobuf::OpenOrder.new(
         orderId: 42,
@@ -225,9 +245,29 @@ RSpec.describe IB::Protobuf do
       expect(request.orderCancel).to be_a(::Protobuf::OrderCancel)
       expect(request.to_proto).not_to eq(::Protobuf::CancelOrderRequest.new(orderId: 42).to_proto)
     end
+
+    it "never repeats a request id, as ticks are matched by it" do
+      connection = IB::Connection.allocate
+      allow(IB::Connection).to receive(:current).and_return(connection)
+      ids = Array.new(3) do
+        described_class.build(:request_market_data, contract: IB::Stock.new(symbol: "WFC")).reqId
+      end
+
+      expect(ids.uniq).to eq(ids)
+    end
   end
 
   describe IB::Protobuf::Models do
+    it "sends the expiry in the yyyyMM / yyyyMMdd form TWS expects" do
+      expiries = [Date.new(2027, 1, 15), Time.new(2027, 1, 15), "2027-01-15", "20270115", "202701"]
+      values = expiries.map do |expiry|
+        described_class.contract(IB::Option.new(symbol: "WFC", sec_type: "OPT", expiry: expiry))
+                        .lastTradeDateOrContractMonth
+      end
+
+      expect(values).to eq(["20270115", "20270115", "20270115", "20270115", "202701"])
+    end
+
     it "converts existing project models to official field values" do
       contract = IB::Stock.new(symbol: "GE", exchange: "SMART", currency: "USD")
       order = IB::Order.new(local_id: 42, client_id: 7, side: :buy, total_quantity: 1, order_type: :market, tif: :day)

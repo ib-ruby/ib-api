@@ -100,7 +100,14 @@ module IB
       end
 
       def id(data)
-        data[:request_id] || data[:ticker_id] || data[:id] || data[:order_id] || data[:local_id] || rand(9_999)
+        data[:request_id] || data[:ticker_id] || data[:id] || data[:order_id] || data[:local_id] || next_request_id
+      end
+
+      # Ticks are matched to their request by this id, so a repeat request must not
+      # reuse one -- random ids made a retried request consume the previous stream.
+      def next_request_id
+        connection = IB::Connection.current
+        connection.respond_to?(:next_request_id) ? connection.next_request_id : rand(9_999)
       end
 
       # TWS wants the setting string, IB::BAR_SIZES symbols are the ib-ruby dialect
