@@ -63,6 +63,11 @@ module IB
         end
       end
 
+      # Signals the end of a scan. TWS does not transmit it any more -- the API synthesizes
+      # it when the ScannerData message which carries all results at once has been delivered,
+      # just as the Java/Python clients do.
+      ScannerDataEnd = def_message 44, [:request_id, :int]
+
       # Receives the current system time on the server side.
       CurrentTime = def_message 49, [:time, :int] # long!
 

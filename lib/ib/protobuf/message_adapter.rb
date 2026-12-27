@@ -196,18 +196,80 @@ module IB
         state = message.orderState
         return {} unless order && state
 
+        order_state = {
+          local_id: message.orderId,
+          perm_id: order.permId,
+          parent_id: order.parentId,
+          client_id: order.clientId,
+          status: state.completedStatus.presence || state.status,
+          warning_text: state.warningText,
+          average_price: state.averagePrice.to_d,
+          price: state.currentPrice.to_d,
+          init_margin_before: state.initMarginBefore.to_d,
+          maint_margin_before: state.maintMarginBefore.to_d,
+          equity_with_loan_before: state.equityWithLoanBefore.to_d,
+          init_margin_change: state.initMarginChange.to_d,
+          maint_margin_change: state.maintMarginChange.to_d,
+          equity_with_loan_change: state.equityWithLoanChange.to_d,
+          init_margin_after: state.initMarginAfter.to_d,
+          maint_margin_after: state.maintMarginAfter.to_d,
+          equity_with_loan_after: state.equityWithLoanAfter.to_d,
+          commission: state.commissionAndFees.to_d,
+          min_commission: state.minCommissionAndFees.to_d,
+          max_commission: state.maxCommissionAndFees.to_d,
+          commission_currency: state.commissionAndFeesCurrency
+        }
+
+        adapted_order = Models.from_order(order)
+        adapted_order.conditions = order.conditions.map { |condition| build_order_condition(condition) }
+        adapted_order.conditions_cancel_order = order.conditionsCancelOrder
+        adapted_order.order_states.push(IB::OrderState.new(order_state))
+
         {
-          order: Models.from_order(order).attributes,
+          order: adapted_order.attributes.merge(conditions: adapted_order.conditions),
           contract: contract_fields(message),
-          order_state: {
-            local_id: message.orderId,
-            perm_id: order.permId,
-            parent_id: order.parentId,
-            status: state.completedStatus.presence || state.status,
-            warning_text: state.warningText,
-            average_price: state.averagePrice.to_d,
-            price: state.currentPrice.to_d
-          }
+          order_state: order_state
+        }
+      end
+
+      def build_order_condition(condition)
+        common = {
+          conjunction_connection: condition.isConjunctionConnection ? :or : :and,
+          operator: condition.isMore ? ">=" : "<="
+        }
+        contract = build_condition_contract(condition)
+        case condition.type
+        when 1 then IB::PriceCondition.new(common.merge(price: condition.price.to_d, trigger_method: condition.triggerMethod, contract: contract))
+        when 3 then IB::TimeCondition.new(common.merge(time: condition.time))
+        when 4 then IB::MarginCondition.new(common.merge(percent: condition.percent))
+        when 5 then IB::ExecutionCondition.new(common.merge(contract: contract))
+        when 6 then IB::VolumeCondition.new(common.merge(volume: condition.volume, contract: contract))
+        when 7 then IB::PercentChangeCondition.new(common.merge(percent_change: condition.changePercent.to_d, contract: contract))
+        else IB::OrderCondition.new(common.merge(contract: contract))
+        end
+      end
+
+      def build_condition_contract(condition)
+        attributes = {
+          con_id: condition.conId,
+          exchange: condition.exchange,
+          symbol: condition.symbol,
+          sec_type: condition.secType
+        }.reject { |_, value| value.nil? || value.to_s.empty? }
+        attributes.delete(:sec_type) if condition.type == 1
+        IB::Contract.new(attributes)
+      end
+
+      def order_condition(condition)
+        {
+          conjunction_connection: condition.isConjunctionConnection ? :or : :and,
+          operator: condition.isMore ? ">=" : "<=",
+          percent: condition.percent,
+          percent_change: condition.changePercent.to_d,
+          price: condition.price.to_d,
+          trigger_method: condition.triggerMethod,
+          time: condition.time,
+          volume: condition.volume
         }
       end
 
@@ -282,9 +344,17 @@ module IB
         }
       end
 
+      def bar_time(value)
+        return nil if value.nil? || value.to_s.strip.empty?
+
+        seconds = Time.at(value.to_i)
+        # a date-string rather than an epoch offset (formatDate 1)
+        seconds.year == 1970 ? Date.parse(value.to_s) : seconds
+      end
+
       def bar_attributes(bar)
         {
-          time: bar.date.to_i,
+          time: bar_time(bar.date),
           open: bar.open.to_d,
           high: bar.high.to_d,
           low: bar.low.to_d,
@@ -307,7 +377,7 @@ module IB
         {
           request_id: message.reqId,
           bar: {
-            time: message.time.to_i,
+            time: bar_time(message.time),
             open: message.open.to_d,
             high: message.high.to_d,
             low: message.low.to_d,
@@ -394,7 +464,7 @@ module IB
           con_id: message.underlyingConId,
           trading_class: message.tradingClass,
           multiplier: message.multiplier.to_i,
-          expirations: message.expirations,
+          expirations: message.expirations.map { |expiration| Date.parse(expiration) },
           strikes: message.strikes.map(&:to_d)
         }
       end
@@ -448,7 +518,19 @@ module IB
         {
           request_id: message.reqId,
           count: message.scannerDataElement.size,
-          results: message.scannerDataElement.map { |element| element.to_h.transform_keys(&:to_sym) }
+          results: message.scannerDataElement.map { |element| scanner_element(element) }
+        }
+      end
+
+      # a scan result carries a plain contract plus the values the scan_code ranked by
+      def scanner_element(element)
+        {
+          rank: element.rank,
+          contract: contract_fields(element.contract).merge(contract_detail: { market_name: element.marketName }),
+          distance: element.distance,
+          benchmark: element.benchmark,
+          projection: element.projection,
+          legs: element.comboKey
         }
       end
 

@@ -3,12 +3,12 @@ module IB
 
     def self.alert_388 msg
              # Order size x is smaller than the minimum required size of yy.
-      IB::Gateway.logger.error  msg.inspect
+      IB::Connection.logger.error  msg.inspect
   #     error  msg, :order,  nil
     end
     def self.alert_202 msg
       # do anything in a secure mutex-synchronized-environment
-      any_order = IB::Gateway.current.account_data do | account |
+      any_order = IB::Connection.current.account_data do | account |
         order= account.locate_order( local_id: msg.error_id )
         if order.present? && ( order.order_state.status != 'Cancelled' )
           order.order_states.update_or_create( IB::OrderState.new( status: 'Cancelled', 
@@ -20,7 +20,7 @@ module IB
         order # return_value
       end
       if any_order.compact.empty? 
-        IB::Gateway.logger.error{"Alert 202: The deleted order was not registered: local_id #{msg.error_id}"}
+        IB::Connection.logger.error{"Alert 202: The deleted order was not registered: local_id #{msg.error_id}"}
       end
 
     end
@@ -46,7 +46,7 @@ Otherwise only the last action is not applied and the order is unchanged.
              def self.alert_#{n} msg
 
                  if msg.error_id.present?
-                    IB::Gateway.current.account_data do | account |
+                    IB::Connection.current.account_data do | account |
                         order= account.locate_order( local_id: msg.error_id )
                         if order.present? && ( order.order_state.status != 'Rejected' )
                           order.order_states.update_or_create(  IB::OrderState.new( status: 'Rejected' ,
@@ -54,7 +54,7 @@ Otherwise only the last action is not applied and the order is unchanged.
                               warning_text: '#{n}: '+  msg.message,
                               local_id: msg.error_id ), :status )   
 
-                          IB::Gateway.logger.error{  msg.to_human  }
+                          IB::Connection.logger.error{  msg.to_human  }
                         end # order present?
                      end  # mutex-environment
                   end # branch

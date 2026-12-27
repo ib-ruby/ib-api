@@ -95,7 +95,7 @@ Example
           :commission_currency=>"USD",
           :warning=>""
 
-   g.place order: order
+   g.add order: order
       => 67           # returns local_id
    order.contract     # updated (and verifired) contract-record
       => #<IB::Contract:0x00000000013c94b0 @attributes={:con_id=>9534669,
@@ -114,7 +114,7 @@ Example
    # logger output: 05:17:11 Cancelling 65 New #250/ from 3000/DU167349>
 =end
 
-  def place_order  order:, contract: nil, auto_adjust: true, convert_size: true
+  def add  order:, contract: nil, auto_adjust: true, convert_size: true, margin: nil
     result = ->(l){ orders.detect{|x| x.local_id == l  && x.submitted? } }
     qualified_contract = ->(c) do
        c.is_a?(IB::Contract) &&
@@ -187,6 +187,28 @@ Example
       logger.info{ "Converted ordersize to #{order.total_quantity} and triggered a #{order.action}  order"} if  order.total_quantity.to_d < 0
       order.total_quantity  = order.total_quantity.to_d.abs
     end
+    #  margin: 0.1 refuses the transmission if the what-if forecast reports a
+    #  margin utilization of 90 percent or more. preview re-uses the order-object,
+    #  so its traces have to be removed before the real transmission
+    if margin
+      the_contract = order.contract
+      was_what_if = order.what_if
+      begin
+        forecast =  preview( order: order, contract: the_contract ).order_state.forecast
+      ensure
+        order.contract = the_contract
+        order.what_if = was_what_if
+        order.local_id = nil
+      end
+      init_margin, equity = forecast.values_at(:init_margin, :equity_with_loan).map(&:to_d)
+      if equity.zero?
+        logger.info{ "Cannot check the margin requirements -- TWS sent an empty forecast for #{order.to_human}" }
+      else
+        utilization =  init_margin / equity
+        logger.info{ "Margin OK -- utilization #{(utilization * 100).round(1)} % of #{order.to_human}" } if 1 - utilization > margin
+        error "Margin requirements not met -- utilization #{(utilization * 100).round(1)} % leaves less than #{(margin * 100).round} % buffer for #{order.to_human}", :symbol if 1 - utilization <= margin
+      end
+    end
     #  con_id and exchange fully qualify a contract, no need to transmit other data
     #  if no contract is passed to order.place, order.contract is used for placement
     #   ... delegated to order#modify...
@@ -244,7 +266,8 @@ Example
   #  account.place order: {} , contract: {}
   #  account.preview order: {} , contract: {}
   #  account.modify order: {}
-  alias place place_order
+  alias place add
+  alias place_order add
 
 =begin #rdoc
 Account#ModifyOrder operates in two modi:
@@ -264,15 +287,42 @@ This has to be done manually in the provided block
 
 
     def modify_order  local_id: nil, order_ref: nil, order:nil, contract: nil
-
-      result = ->(l){ orders.detect{|x| x.local_id == l  && x.submitted? } }
       order ||= locate_order( local_id: local_id,
                              status: /ubmitted/ ,
                              order_ref: order_ref )
-      if order.is_a? IB::Order
-        order.modify
+      error "No suitable IB::Order provided/detected. Instead: #{order.inspect}" unless order.is_a?( IB::Order )
+      contract = order.contract if contract.nil?
+      error "Unable to modify order, contract has to be specified" unless contract.is_a?( IB::Contract )
+
+      ib =  IB::Connection.current
+      q =  Queue.new
+      the_local_id =  order.local_id
+      # 399 is the order message: TWS announces a live order and its warnings with
+      # it. It is neither the answer to the modification nor a rejection
+      sa = ib.subscribe( :Alert ) do | msg |
+        if msg.error_id.to_i == the_local_id.to_i && msg.code != 399
+          ib.logger.error msg.to_human
+          q.close unless q.closed?
+        end
+      end
+      sb = ib.subscribe( :OpenOrder ){|m| q << m.order if !q.closed? && m.order.local_id.to_i == the_local_id.to_i }
+      #  the order-records delivered by TWS carry transmit == false. Re-sending
+      #  such a record without the flag would modify the order locally only
+      order.transmit = true
+      ib.modify_order order, contract
+      order.contract = contract   # Connection#modify_order strips it off the record
+      q.clear    # discard the echoes of the previous state, which were in flight
+      Thread.new{ sleep 1 ; q.close unless q.closed? }
+      received_order = begin
+                         q.pop
+                       rescue ClosedQueueError
+                         nil
+                       end
+      ib.unsubscribe sa, sb
+      if received_order.nil?
+        error "order #{order.to_human} is not accepted", :reader
       else
-        error "No suitable IB::Order provided/detected. Instead: #{order.inspect}"
+        received_order  # return order record received from tws
       end
     end
 
@@ -290,7 +340,7 @@ This has to be done manually in the provided block
     #   o =  Limit.order ...
     #   c =  Contract.new ...
     #   preview =  u.preview contract: c, order: o
-    #   puts preview.order_state.forcast
+    #   puts preview.order_state.forecast
     #
     # The returned order can be used as argument for a subsequent order-placement
     # i.e
@@ -300,7 +350,8 @@ This has to be done manually in the provided block
     #                       buffer > net_liquidation * 0.1  #  90 Percent margin usage is aceptable
     #                              end
     #   u.preview( contract: c, order: o )
-    #    .check_margin(u){|y| fits_margin_minumum[ y.order_state.forcast ] } &.place
+    #    .order_state.forecast       #  inspect the forecast and place with
+    #   u.add( order: o, contract: c ) if fits_margin_minumum[ forecast ]
     #
     #
     # The order received from the TWS is also kept in account.orders
@@ -328,7 +379,7 @@ This has to be done manually in the provided block
 #   order.what_if = false # reset what_if flag
 #   order.local_id = nil  # reset local_id to enable re-using the order-object for placing
     raise IB::SymbolError,"(Preview-) #{order.to_human} is not transmitted properly" if q.closed?
-    #order.order_state.forcast  #  return_value
+    #order.order_state.forecast  #  return_value
     returned_order.local_id =  nil
     returned_order.what_if = false
     returned_order.contract = contract
@@ -347,7 +398,7 @@ This has to be done manually in the provided block
   #
   # returns the order transmitted
   #v  # raises an IB::Error if no PortfolioValues have been loaded to the IB::Account
-  def close order:, contract: nil, reverse: false,  **args_which_are_ignored
+  def close order:, contract: nil, reverse: false, margin: nil,  **args_which_are_ignored
     error "must only be called after initializing portfolio_values "  if portfolio_values.blank?
     contract_size = ->(c) do      # note: portfolio_value.position is either positiv or negativ
       if c.con_id <0 # Spread
@@ -375,7 +426,7 @@ This has to be done manually in the provided block
       order.action =  nil
       order.local_id =  nil  # in any case, close is a new order
       logger.info { "Order modified to close, reduce or revese position: #{order.to_human}" }
-      place order: order, convert_size: true
+      place order: order, convert_size: true, margin: margin
     end
   end
 
@@ -389,7 +440,7 @@ This has to be done manually in the provided block
   #
   # Watchlist => [  contract => [ portfoliopositon] , ... ] ]
   #
-  def organize_portfolio_positions   the_watchlistsi #= IB::Gateway.current.active_watchlists
+  def organize_portfolio_positions   the_watchlists
       the_watchlists = [ the_watchlists ] unless the_watchlists.is_a?(Array)
       self.focuses = portfolio_values.map do | pw |             # iterate over pw
                      ref_con_id = pw.contract.con_id
@@ -449,7 +500,6 @@ This has to be done manually in the provided block
   #
   # load  managed-accounts first and switch to gateway-mode
 Connection.current.activate_plugin 'managed-accounts'
-Connection.current.activate_plugin 'order-flow'
 class Account 
    include Advanced
 end

@@ -158,9 +158,11 @@ module IB
     def send_message what, *args
       error "Not able to send messages, IB not connected!" unless connected?
       name = outgoing_message_name(what)
-      data = args.first.is_a?(Hash) ? args.first.transform_keys(&:to_sym) : {}
+      data = message_data(args.first, what)
+      raise IB::TransmissionError, "#{what} has no protobuf message id" if name.nil?
       unless IB::Protobuf::ServerVersions.protobuf?(name, @server_version)
-        raise IB::TransmissionError, "#{what} requires protobuf server version #{IB::Protobuf::ServerVersions::MINIMUMS.fetch(name)}"
+        minimum = IB::Protobuf::ServerVersions::MINIMUMS[name]
+        raise IB::TransmissionError, (minimum ? "#{what} requires protobuf server version #{minimum}" : "#{what} is not supported by the protobuf API")
       end
       request = IB::Protobuf::Requests.build(name, data)
       request_id = request.reqId if request.respond_to?(:reqId)
@@ -176,7 +178,7 @@ module IB
 
     def place_order order, contract
       error "Unable to place order, next_local_id not known" unless @next_local_id
-      error "local_id present. Order is already placed. Do might use modify insteed" unless order.local_id.nil?
+      error "local_id present. Order is already placed, use modify_order instead" unless order.local_id.nil?
       order.client_id = client_id
       order.local_id = @next_local_id
       @next_local_id += 1
@@ -274,11 +276,17 @@ module IB
         message = IB::Protobuf::Decoder.decode(frame)
         msg = IB::Protobuf::MessageAdapter.wrap(frame.message_id, message)
         @next_local_id = msg.local_id if frame.message_id == 9
-        @subscribe_lock.synchronize do
-          subscribers[msg.class].each_value { |subscriber| subscriber.call(msg) }
-        end
-        @receive_lock.synchronize { received[msg.message_type] << msg } if @keep_received
+        deliver msg
+        # ScannerData carries the whole result set, so the end of the scan is announced here
+        deliver(Messages::Incoming::ScannerDataEnd.new(request_id: msg.request_id)) if frame.message_id == Messages::Incoming::ScannerData.message_id
       end
+    end
+
+    def deliver(msg)
+      @subscribe_lock.synchronize do
+        subscribers[msg.class].each_value { |subscriber| subscriber.call(msg) }
+      end
+      @receive_lock.synchronize { received[msg.message_type] << msg } if @keep_received
     end
 
     def subscribers
@@ -286,8 +294,17 @@ module IB
     end
 
     def outgoing_message_name(what)
-      klass = what.is_a?(Class) ? what : Messages::Outgoing.const_get(what)
+      return what.to_sym if what.is_a?(Symbol) && IB::Protobuf::MessageIds::OUTGOING.key?(what.to_sym)
+      klass = what.is_a?(Class) ? what : (what.respond_to?(:message_id) ? what.class : Messages::Outgoing.const_get(what))
       IB::Protobuf::MessageIds::OUTGOING.key(klass.message_id)
+    end
+
+    # a message instance carries its own attributes
+    def message_data(argument, what)
+      source = argument.nil? ? what : argument
+      return source.transform_keys(&:to_sym) if source.is_a?(Hash)
+      return source.data.transform_keys(&:to_sym) if source.respond_to?(:data)
+      {}
     end
 
     def random_id

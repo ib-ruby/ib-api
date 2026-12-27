@@ -20,6 +20,24 @@ module IB
         attr_accessor :results
         using IB::Support  # extended Array-Class  from abstract_message
 
+        # protobuf messages deliver their attributes directly, without a buffer to load
+        def results
+          return @results if @results
+
+          @results = Array(@data[:results]).map do |entry|
+            attributes = entry.dup
+            contract = attributes[:contract]
+            next attributes unless contract.is_a?(Hash)
+
+            detail = attributes.delete(:contract_detail)
+            attributes.merge(contract: Contract.build(contract.merge(:contract_detail => detail)))
+          end
+        end
+
+        def to_human
+          "<ScannerData: #{request_id}, #{count} contracts>"
+        end
+
         def load
           super
 

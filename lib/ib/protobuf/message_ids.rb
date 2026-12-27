@@ -32,6 +32,10 @@ module IB
         request_current_time: 49,
         request_real_time_bars: 50,
         cancel_real_time_bars: 51,
+        # IB retired the Reuters fundamental data requests; the protobuf API has no
+        # messages for these ids, so they have no MINIMUMS/CLASS_NAMES entry either.
+        request_fundamental_data: 52,
+        cancel_fundamental_data: 53,
         request_calc_implied_volatility: 54,
         request_calculate_option_price: 55,
         cancel_calc_implied_volatility: 56,

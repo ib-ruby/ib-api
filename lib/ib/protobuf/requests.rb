@@ -12,7 +12,10 @@ module IB
       end
 
       def request_class(name)
-        ::Protobuf.const_get(CLASS_NAMES.fetch(name.to_sym))
+        class_name = CLASS_NAMES.fetch(name.to_sym) do
+          raise IB::TransmissionError, "#{name} has no protobuf request serializer"
+        end
+        ::Protobuf.const_get(class_name)
       end
 
       def fields(name, data)
@@ -22,12 +25,16 @@ module IB
         when :request_contract_data
           contract_request(data)
         when :request_market_data
-          { reqId: id(data), contract: Models.contract(data[:contract]), genericTickList: data[:tick_list].to_s, snapshot: !!data[:snapshot], regulatorySnapshot: !!data[:regulatory_snapshot], marketDataOptions: tag_values(data[:mkt_data_options]) }
+          fields = { reqId: id(data), contract: Models.contract(data[:contract]), snapshot: !!data[:snapshot], regulatorySnapshot: !!data[:regulatory_snapshot], marketDataOptions: tag_values(data[:mkt_data_options]) }
+          tick_list = data[:tick_list]
+          tick_list = tick_list.join(',') if tick_list.is_a?(Array)
+          fields[:genericTickList] = tick_list.to_s if tick_list && !tick_list.to_s.empty?
+          fields
         when :cancel_market_data
           { reqId: id(data) }
         when :cancel_contract_data, :cancel_historical_data, :cancel_real_time_bars, :cancel_head_timestamp, :cancel_histogram_data, :cancel_tick_by_tick_data, :cancel_scanner_subscription, :cancel_positions_multi, :cancel_account_updates_multi, :cancel_account_summary, :cancel_pnl, :cancel_pnl_single
           { reqId: id(data) }
-        when :request_managed_accounts, :request_open_orders, :request_all_open_orders, :request_positions, :cancel_positions, :request_news_providers, :request_scanner_parameters, :request_family_codes
+        when :request_managed_accounts, :request_open_orders, :request_all_open_orders, :request_positions, :cancel_positions, :request_news_providers, :cancel_news_bulletins, :request_scanner_parameters, :request_current_time, :request_family_codes
           {}
         when :request_auto_open_orders
           { autoBind: !!data[:auto_bind] }
@@ -36,11 +43,11 @@ module IB
         when :place_order
           { orderId: data.fetch(:local_id), contract: Models.contract(data[:contract]), order: Models.order(data[:order]) }
         when :cancel_order
-          { orderId: data.fetch(:local_id) }
+          { orderId: data.fetch(:local_id), orderCancel: ::Protobuf::OrderCancel.new }
         when :request_global_cancel
           {}
         when :request_historical_data
-          { reqId: id(data), contract: Models.contract(data[:contract]), endDateTime: data[:end_date_time].to_s, barSizeSetting: data[:bar_size].to_s, duration: data[:duration].to_s, useRTH: !!data[:use_rth], whatToShow: data[:what_to_show].to_s.upcase, formatDate: data.fetch(:format_date, 2), keepUpToDate: !!data[:keep_up_to_date], chartOptions: tag_values(data[:chart_options]) }
+          { reqId: id(data), contract: Models.contract(data[:contract]), endDateTime: data[:end_date_time].to_s, barSizeSetting: bar_size(data[:bar_size]), duration: data[:duration].to_s, useRTH: !!data[:use_rth], whatToShow: data[:what_to_show].to_s.upcase, formatDate: data.fetch(:format_date, 2), keepUpToDate: !!data[:keep_up_to_date], chartOptions: tag_values(data[:chart_options]) }
         when :request_real_time_bars
           { reqId: id(data), contract: Models.contract(data[:contract]), barSize: data.fetch(:bar_size, 5), whatToShow: data[:what_to_show].to_s.upcase, useRTH: !!data[:use_rth], realTimeBarsOptions: tag_values(data[:options]) }
         when :request_head_timestamp
@@ -70,7 +77,7 @@ module IB
         when :request_market_depth_exchanges
           {}
         when :request_market_data_type
-          { marketDataType: data[:market_data_type] }
+          { marketDataType: IB::MARKET_DATA_TYPES.key(data[:market_data_type]) || data[:market_data_type] }
         when :set_server_log_level
           { logLevel: data[:log_level] }
         when :request_fa
@@ -96,17 +103,47 @@ module IB
         data[:request_id] || data[:ticker_id] || data[:id] || data[:order_id] || data[:local_id] || rand(9_999)
       end
 
+      # TWS wants the setting string, IB::BAR_SIZES symbols are the ib-ruby dialect
+      def bar_size(value)
+        IB::BAR_SIZES.key(value) || value.to_s
+      end
+
       def contract_request(data)
         { reqId: id(data), contract: Models.contract(data[:contract]) }
       end
 
+      # ScannerSubscription has no defaults: a filter which is not part of the query has to
+      # be omitted rather than sent as 0/""/UNSET, as TWS evaluates whatever it receives.
       def scanner_fields(data)
-        %i[number_of_rows instrument location_code scan_code above_price below_price above_volume market_cap_above market_cap_below moody_rating_above moody_rating_below sp_rating_above sp_rating_below maturity_date_above maturity_date_below coupon_rate_above coupon_rate_below exclude_convertible average_option_volume_above scanner_setting_pairs stock_type_filter].to_h do |field|
-          [PROTOBUF_SCANNER_FIELDS.fetch(field), data[field]]
-        end.compact.merge(
-          scannerSubscriptionFilterOptions: tag_values(data[:scanner_subscription_filter_options]),
-          scannerSubscriptionOptions: tag_values(data[:scanner_setting_pairs])
-        )
+        fields = {}
+        SCANNER_FIELDS.each do |field, (name, type)|
+          value = data[field]
+          next if unset?(value)
+
+          fields[name] = case type
+                         when :int then value.to_i
+                         when :float then value.to_f
+                         when :bool then boolean(value)
+                         else value.to_s
+                         end
+        end
+        fields[:scannerSubscriptionFilterOptions] = tag_values(data[:scanner_subscription_filter_options])
+        fields[:scannerSubscriptionOptions] = tag_values(data[:scanner_subscription_options])
+        fields
+      end
+
+      # the API uses these as "not set" markers; the protobuf messages use optionality
+      def unset?(value)
+        return true if value.nil?
+        return true if value.respond_to?(:empty?) && value.empty?
+
+        IB::Protobuf::UNSET_VALUES.include?(value)
+      end
+
+      def boolean(value)
+        return value if value == true || value == false
+
+        !(value.to_s.strip.casecmp('false').zero? || value.to_i.zero?)
       end
 
       def tag_values(value)
@@ -116,28 +153,29 @@ module IB
         value.to_h { |entry| [entry[:tag].to_s, entry[:value].to_s] }
       end
 
-      PROTOBUF_SCANNER_FIELDS = {
-        number_of_rows: :numberOfRows,
-        instrument: :instrument,
-        location_code: :locationCode,
-        scan_code: :scanCode,
-        above_price: :abovePrice,
-        below_price: :belowPrice,
-        above_volume: :aboveVolume,
-        market_cap_above: :marketCapAbove,
-        market_cap_below: :marketCapBelow,
-        moody_rating_above: :moodyRatingAbove,
-        moody_rating_below: :moodyRatingBelow,
-        sp_rating_above: :spRatingAbove,
-        sp_rating_below: :spRatingBelow,
-        maturity_date_above: :maturityDateAbove,
-        maturity_date_below: :maturityDateBelow,
-        coupon_rate_above: :couponRateAbove,
-        coupon_rate_below: :couponRateBelow,
-        exclude_convertible: :excludeConvertible,
-        average_option_volume_above: :averageOptionVolumeAbove,
-        scanner_setting_pairs: :scannerSettingPairs,
-        stock_type_filter: :stockTypeFilter
+      # field name => [ protobuf field, type ]
+      SCANNER_FIELDS = {
+        number_of_rows: [:numberOfRows, :int],
+        instrument: [:instrument, :string],
+        location_code: [:locationCode, :string],
+        scan_code: [:scanCode, :string],
+        above_price: [:abovePrice, :float],
+        below_price: [:belowPrice, :float],
+        above_volume: [:aboveVolume, :int],
+        market_cap_above: [:marketCapAbove, :float],
+        market_cap_below: [:marketCapBelow, :float],
+        moody_rating_above: [:moodyRatingAbove, :string],
+        moody_rating_below: [:moodyRatingBelow, :string],
+        sp_rating_above: [:spRatingAbove, :string],
+        sp_rating_below: [:spRatingBelow, :string],
+        maturity_date_above: [:maturityDateAbove, :string],
+        maturity_date_below: [:maturityDateBelow, :string],
+        coupon_rate_above: [:couponRateAbove, :float],
+        coupon_rate_below: [:couponRateBelow, :float],
+        exclude_convertible: [:excludeConvertible, :bool],
+        average_option_volume_above: [:averageOptionVolumeAbove, :int],
+        scanner_setting_pairs: [:scannerSettingPairs, :string],
+        stock_type_filter: [:stockTypeFilter, :string]
       }.freeze
 
       CLASS_NAMES = {
@@ -184,6 +222,7 @@ module IB
         request_account_updates_multi: :AccountUpdatesMultiRequest,
         cancel_account_updates_multi: :CancelAccountUpdatesMulti,
         request_sec_def_opt_params: :SecDefOptParamsRequest,
+        request_family_codes: :FamilyCodesRequest,
         request_market_depth_exchanges: :MarketDepthExchangesRequest,
         request_news_article: :NewsArticleRequest,
         request_news_providers: :NewsProvidersRequest,
@@ -192,7 +231,10 @@ module IB
         request_histogram_data: :HistogramDataRequest,
         cancel_histogram_data: :CancelHistogramData,
         cancel_head_timestamp: :CancelHeadTimestamp,
-        cancel_tick_by_tick_data: :CancelTickByTick
+        cancel_pnl: :CancelPnL,
+        cancel_pnl_single: :CancelPnLSingle,
+        cancel_tick_by_tick_data: :CancelTickByTick,
+        cancel_contract_data: :CancelContractData
       }.freeze
     end
   end

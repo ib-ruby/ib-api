@@ -14,7 +14,7 @@ module IB
           error 'contract has to be specified' unless contract.is_a? IB::Contract
 
           # send place order msg
-          fields = [ super ,
+          fields = [ super,
                     contract.serialize_short(:primary_exchange, :sec_id_type),
                     order.serialize_main_order_fields,
                     order.serialize_extended_order_fields,
@@ -22,28 +22,26 @@ module IB
                     order.serialize_auxilery_order_fields # including advisory order fields
                     ]
 
-#          if server_version >= KNOWN_SERVERS[:min_server_ver_models_support]  # 103
-            fields.push(order.model_code )
- #         end
+          fields.push(order.model_code)
 
           fields += [
-            order[:short_sale_slot] , # 0 only for retail, 1 or 2 for institution  (Institutional)
-            order.designated_location # only populate when short_sale_slot == 2    (Institutional)
+            order[:short_sale_slot],
+            order.designated_location
           ]
 
-          fields.push(order.exempt_code) #if server_version >= KNOWN_SERVERS[:min_server_ver_sshortx_old]
+          fields.push(order.exempt_code)
 
           fields.push(order[:oca_type])
           fields += [
-            order[:rule_80a], # .to_sup[0..0],
+            order[:rule_80a],
             order.settling_firm,
             order.all_or_none,
             order.min_quantity,
             order.percent_offset,
-            false, # etrade_only ,  desupported in TWS > 981
-            false, # firm_quote_only ,    desupported in TWS > 981
-            '', ## desupported in TWS > 981, too.
-            order[:auction_strategy], # one of: AUCTION_MATCH, AUCTION_IMPROVEMENT, AUCTION_TRANSPARENT
+            false,
+            false,
+            '',
+            order[:auction_strategy],
             order.serialize_advanced_option_order_fields,
             order.override_percentage_constraints,
             order.serialize_volatility_order_fields,
@@ -52,7 +50,7 @@ module IB
 
           fields += [
             order.continuous_update,
-            order[:reference_price_type] ,
+            order[:reference_price_type],
             order.trail_stop_price,
             order.trailing_percent
           ]
@@ -60,11 +58,11 @@ module IB
           fields << order.serialize_scale_order_fields
 
           fields.push order.hedge_type
-          fields.push order.hedge_param  # default is [] --> omitted if left default
+          fields.push order.hedge_param
           fields.push order.opt_out_smart_routing
 
-          fields.push  order.clearing_account
-          fields.push  order.clearing_intent
+          fields.push order.clearing_account
+          fields.push order.clearing_intent
 
           fields.push(order.not_held)
 
@@ -75,69 +73,53 @@ module IB
           fields.push(order.what_if)
           fields.push(order.serialize_misc_options)
           fields.push(order.solicided)
-          fields << [ order.random_size, order.random_price ]
+          fields << [order.random_size, order.random_price]
 
           fields << order.serialize_pegged_order_fields
           fields << order.serialize_conditions
           fields << [
-              order.adjusted_order_type,
-              order.trigger_price,
-              order.limit_price_offset,
-              order.adjusted_stop_price,
-              order.adjusted_stop_limit_price,
-              order.adjusted_trailing_amount,
-              order.adjustable_trailing_unit
-            ]
+            order.adjusted_order_type,
+            order.trigger_price,
+            order.limit_price_offset,
+            order.adjusted_stop_price,
+            order.adjusted_stop_limit_price,
+            order.adjusted_trailing_amount,
+            order.adjustable_trailing_unit
+          ]
 
-          fields.push(order.ext_operator) # if server_version >= KNOWN_SERVERS[:min_server_ver_ext_operator] #  105
+          fields.push(order.ext_operator)
 
           fields << order.serialize_soft_dollar_tier
 
-          fields.push(order.cash_qty) # if server_version >= KNOWN_SERVERS[:min_server_ver_cash_qty] # 111
+          fields.push(order.cash_qty)
 
           fields << order.serialize_mifid_order_fields
 
-#          if server_version >= KNOWN_SERVERS[:min_server_ver_auto_price_for_hedge]  # 141
           fields.push(order.dont_use_auto_price_for_hedge)
-#          end
 
-          fields.push(order.is_O_ms_container) #if server_version >= KNOWN_SERVERS[:min_server_ver_order_container] # 145
+          fields.push(order.is_O_ms_container)
 
-          if server_version >= KNOWN_SERVERS[:min_server_ver_d_peg_orders]  # 148
-            fields.push(order.discretionary_up_to_limit_price)
-          end
+          fields.push(order.discretionary_up_to_limit_price)
+          fields.push(order.use_price_management_algo)
+          fields.push(order.duration)
+          fields.push(order.post_to_ats)
+          fields.push(order.auto_cancel_parent)
 
-          if server_version >= KNOWN_SERVERS[:min_server_ver_price_mgmt_algo] # 151
-            fields.push(order.use_price_management_algo)
-          end
-
-          if server_version >= KNOWN_SERVERS[:min_server_ver_duration]  # 158
-            fields.push(order.duration)
-          end
-
-          if server_version >= KNOWN_SERVERS[:min_server_ver_post_to_ats]  # 160
-            fields.push(order.post_to_ats)
-          end
-
-          if server_version >= KNOWN_SERVERS[:min_server_ver_auto_cancel_parent] # 162
-            fields.push(order.auto_cancel_parent)
-          end
-
-          if server_version >= KNOWN_SERVERS[:min_server_ver_advanced_order_reject] # 166
+          if server_version >= KNOWN_SERVERS[:min_server_ver_advanced_order_reject]
             fields.push(order.advanced_order_reject)
           end
 
-          if server_version >= KNOWN_SERVERS[:min_server_ver_manual_order_time] # 169
+          if server_version >= KNOWN_SERVERS[:min_server_ver_manual_order_time]
             fields.push(order.manual_order_time)
           end
 
           fields << order.serialize_peg_best_and_mid
 
-          if server_version >= KNOWN_SERVERS[:min_server_ver_customer_account]  # 183
+          if server_version >= KNOWN_SERVERS[:min_server_ver_customer_account]
             fields.push(order.customer_account)
           end
 
-          if server_version >= KNOWN_SERVERS[:min_server_ver_professional_customer]  # 184
+          if server_version >= KNOWN_SERVERS[:min_server_ver_professional_customer]
             fields.push(order.professional_account)
           end
 

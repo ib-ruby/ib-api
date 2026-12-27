@@ -143,7 +143,7 @@ module IB
 If an Order is submitted with the :what_if-Flag set, commission and margin are returned
 via the order_state-Object.
 =end
-    def forcast
+    def forecast
       { :init_margin => init_margin_after,
         :maint_margin => maint_margin_after,
         :equity_with_loan => equity_with_loan_after ,
@@ -151,5 +151,8 @@ via the order_state-Object.
         :commission_currency=> commission_currency,
         :warning => warning_text }
     end
+
+    # kept for callers of the former misspelled name
+    alias forcast forecast
   end # class Order
 end # module IB

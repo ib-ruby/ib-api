@@ -20,7 +20,7 @@ Just add
 to your code
 
 
-IB::Gateway calls the methods in response of subscribing to the :Alert signal by calling
+The owner of the connection calls the methods in response of subscribing to the :Alert signal by calling
    IB::Alert.send("alert_#{msg.code}", msg )
 
 To define a response to the code 134 ( Modify order failed)  a method like

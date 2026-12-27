@@ -19,6 +19,7 @@ module IB
     UNSET_INTEGER = 2**31 - 1
     UNSET_LONG = 2**63 - 1
     UNSET_DOUBLE = Float::MAX
+    UNSET_VALUES = [UNSET_INTEGER, UNSET_LONG, UNSET_DOUBLE].freeze
 
     class Frame
       attr_reader :message_id, :payload, :protobuf
@@ -261,7 +262,10 @@ module IB
           discretionaryUpToLimitPrice: true_if(attributes[:discretionary_up_to_limit_price]),
           autoCancelParent: true_if(attributes[:auto_cancel_parent]),
           customerAccount: nonempty(attributes[:customer_account]),
-          professionalCustomer: true_if(attributes[:professional_account])
+          professionalCustomer: true_if(attributes[:professional_account]),
+          conditions: conditions(order.respond_to?(:conditions) ? order.conditions : attributes[:conditions]),
+          conditionsIgnoreRth: true_if(attributes[:conditions_ignore_rth]),
+          conditionsCancelOrder: true_if(attributes[:conditions_cancel_order])
         }.compact
         DEFAULT_ORDER_VALUES.each do |field, default|
           fields.delete(field) if fields[field] == default
@@ -291,6 +295,32 @@ module IB
 
       def code(value, type)
         IB::CODES.fetch(type).fetch(value) { nonempty(value) }
+      end
+
+      def conditions(conditions)
+        conditions.map { |condition| condition(condition) } unless conditions.to_a.empty?
+      end
+
+      # Inverse of MessageAdapter#build_order_condition. As in the text protocol a
+      # condition identifies its contract by con_id and exchange only.
+      def condition(condition)
+        fields = {
+          type: condition.condition_type,
+          isMore: condition.operator.to_s != "<=",
+          isConjunctionConnection: condition.conjunction_connection.to_s.to_sym == :or,
+          conId: positive_or_zero_integer(condition.contract&.con_id),
+          exchange: nonempty(condition.contract&.exchange)
+        }
+        case condition
+        when IB::PriceCondition
+          fields[:price] = float_or_nil(condition.price)
+          fields[:triggerMethod] = nonnegative_integer(enum_code(condition.trigger_method, :trigger_method))
+        when IB::TimeCondition then fields[:time] = nonempty(condition.time)
+        when IB::MarginCondition then fields[:percent] = integer_or_nil(condition.percent)
+        when IB::VolumeCondition then fields[:volume] = integer_or_nil(condition.volume)
+        when IB::PercentChangeCondition then fields[:changePercent] = float_or_nil(condition.percent_change)
+        end
+        fields.compact
       end
 
       def open_close(value)
@@ -357,6 +387,7 @@ module IB
           aux_price: message.auxPrice,
           tif: IB::CODES[:tif].key(message.tif) || message.tif.downcase.to_sym,
           account: message.account,
+          clearing_intent: IB::VALUES[:clearing_intent].key(message.clearingIntent) || message.clearingIntent,
           all_or_none: message.allOrNone,
           outside_rth: message.outsideRth,
           what_if: message.whatIf,

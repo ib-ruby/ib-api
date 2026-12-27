@@ -118,7 +118,6 @@ Raises an IB::Error if less then 100 items are received.
           unsubscribe download_end
         end
 
-#        account.organize_portfolio_positions  unless IB::Gateway.current.active_watchlists.empty?
       else
         logger.info{ "#{account.account} :: Using stored AccountData " }
       end
@@ -175,6 +174,8 @@ transmission of available managed-accounts by the tws.
 
       # single accounts return an alert message
       error_id =  subscribe( :Alert ){|x| queue.push(false) if x.code == 321 }
+
+      send_message :RequestManagedAccounts
 
       # Add timeout to prevent deadlock - wait up to 10 seconds for response
       timeout_thread = Thread.new { sleep 10; queue.push(:timeout) unless queue.closed? }

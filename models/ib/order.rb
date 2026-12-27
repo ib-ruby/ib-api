@@ -356,10 +356,12 @@ module IB
      :complete_fill?
      ].each { |property| define_method(property) { order_state.send(property) } }
 
-    [:init_margin, # Float: The impact the order would have on your initial margin.
-     :equity_with_loan, # Float: The impact the order would have on your equity
-     :maint_margin # Float: The impact the order would have on your maintenance margin.
-    ].each { |property| define_method(property) { order_state.send(property.to_s+"_change") } }
+    # OrderState reports the margin impact as before/change/after triples only;
+    # the plain accessors expose the resulting (= after) values.
+    { :init_margin => :init_margin_after,
+      :equity_with_loan => :equity_with_loan_after,
+      :maint_margin => :maint_margin_after
+    }.each { |property, state_property| define_method(property) { order_state.send(state_property) } }
 
     # Order is not valid without correct :local_id
     validates_numericality_of :local_id, :perm_id, :client_id, :parent_id,
@@ -380,7 +382,7 @@ module IB
       :algo_id => '' ,            # order.java # 495
       :all_or_none => false,
       :auction_strategy => :none,
-      :aux_price => server_version < KNOWN_SERVERS[ :min_server_ver_trailing_percent ] ?  0 : '',
+      :aux_price => '',
       :block_order => false,
       :combo_params => Hash.new,
       :conditions => [],
@@ -395,7 +397,7 @@ module IB
       :hidden => false,
       :is_pegged_change_amount_decrease => false,
       :leg_prices => [],
-      :limit_price => server_version < KNOWN_SERVERS[ :min_server_ver_order_combo_legs_price ] ?  0 : '',
+      :limit_price => '',
       :min_quantity => "",
       :model_code => "",
       :not_held => false,  # order.java # 494
@@ -455,10 +457,9 @@ module IB
     end
     def serialize_main_order_fields
         include_short = -> (s) { if s == :short then 'SSHORT' else s == :short_exempt ? 'SSHORTX' : s.to_sup end }
-        include_total_quantity = -> (q) { server_version >= KNOWN_SERVERS[ :min_server_ver_fractional_positions ] ?             q.to_d : q.to_i }
 
           [ include_short[ side ],
-           include_total_quantity[ total_quantity ],
+           total_quantity.to_d,
            self[ :order_type ], # Internal code, 'LMT' instead of :limit
            limit_price ,
            aux_price  ]
@@ -570,12 +571,12 @@ Format of serialisation
       a
     end
     def serialize_pegged_order_fields
-      if order_type == :pegged_to_benchmark && server_version >= KNOWN_SERVERS[ :min_server_ver_pegged_to_benchmark ]
-      [ reference_contract_id,
-        is_pegged_change_amount_decrease,
-        pegged_change_amount,
-        reference_change_amount,
-        reference_exchange_id ]
+      if order_type == :pegged_to_benchmark
+        [ reference_contract_id,
+          is_pegged_change_amount_decrease,
+          pegged_change_amount,
+          reference_change_amount,
+          reference_exchange_id ]
       else
         []
       end
@@ -600,12 +601,8 @@ Format of serialisation
 
    def serialize_mifid_order_fields
           a = []
-            if server_version >= KNOWN_SERVERS[:min_server_ver_decision_maker]  #  138
-            a <<  [ mifid_2_decision_maker, mifid_2_decision_algo ]
-            end
-            if server_version >= KNOWN_SERVERS[:min_server_ver_mifid_execution]  # 139
-            a << [ mifid_2_execution_maker, mifid_2_execution_algo ]
-            end
+            a << [ mifid_2_decision_maker, mifid_2_decision_algo ]
+        a << [ mifid_2_execution_maker, mifid_2_execution_algo ]
            a
    end
 

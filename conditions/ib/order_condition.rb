@@ -8,7 +8,7 @@ module IB
         :contract
 
     def self.verify_contract_if_necessary c
-       c.con_id.to_i.zero? ||( c.primary_exchange.blank? && c.exchange.blank?) ? c.verify! : c
+       c.con_id.to_i.zero? ||( c.primary_exchange.blank? && c.exchange.blank?) ? c.verify.first : c
     end
     def condition_type
       error "condition_type method is abstract"
