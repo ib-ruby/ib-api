@@ -13,7 +13,7 @@ RSpec.describe IB::Messages::Incoming::ContractData do
   context IB::Stock  do
     before(:all) do
       ib = IB::Connection.current
-      ib.send_message :RequestContractDetails, contract: IB::Stock.new( symbol: 'GE', currency: 'USD', exchange:'SMART' )
+      ib.send_message :RequestContractData, contract: IB::Stock.new( symbol: 'GE', currency: 'USD', exchange:'SMART' )
       ib.wait_for :ContractDetailsEnd, :ContractDataEnd
     end
 

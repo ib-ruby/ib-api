@@ -24,7 +24,7 @@ describe 'Order placement via Account'  do # :connected => true, :integration =>
       ib = IB::Connection.current
       ib.clear_received   # just in case ...
     end
-    # note:  if the tests don't pass, cancel all orders maually and run again  (/examples/canccel_orders)
+    # note:  if the tests don't pass, cancel all orders manually and run again  (/examples/canccel_orders)
     # note:  We explicitly set auto-adjust to false!
     it "wrong order" do
       the_order=  IB::Limit.order action: :buy, size: 100, :limit_price =>  0.453 # non-acceptable price

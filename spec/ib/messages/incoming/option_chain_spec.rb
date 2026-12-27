@@ -4,14 +4,14 @@ require 'contract_helper'  # provides request_con_id
 RSpec.shared_examples 'OptionChainDefinition Message' do
   subject{ the_message }
   it { is_expected.to be_an IB::Messages::Incoming::OptionChainDefinition }
-  its(:message_type) { is_expected.to eq :OptionChainDefinition }
+  its( :message_type ){ is_expected.to eq :OptionChainDefinition }
   its( :con_id ){ is_expected.to be_a Integer }
   its( :multiplier ){ is_expected.to be_a Integer }
   its( :trading_class ){ is_expected.to be_a String }
   its( :exchange ){ is_expected.to be_a String }
   its( :strikes){ is_expected.to be_an Array }
   its( :expirations){ is_expected.to be_an Array }
-  its(:message_id) { is_expected.to eq 75 }
+  its( :message_id ){ is_expected.to eq 75 }
   its( :buffer  ){ is_expected.to be_empty }
 
   it 'has class accessors as well' do

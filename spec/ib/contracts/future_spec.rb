@@ -47,11 +47,11 @@ RSpec.describe 'IB::Future#to_human', :connected => true, :integration => true d
     end
   end
 
-  # RequestContractDetails is no market data subscription, it is answered on the
+  # RequestContractData is no market data subscription, it is answered on the
   # paper account as well. The multiplier comes back with the contract data
   # (messages/incoming/contract_data.rb), not from the definitions above.
   # The currency futures (:eur, :gbp, :jpy) are missing on purpose: their symbol is
-  # the currency itself and TWS answers RequestContractDetails with nothing at all,
+  # the currency itself and TWS answers RequestContractData with nothing at all,
   # which verify reports as IB::VerifyError
   describe "a contract verified against TWS" do
     [:es, :zn, :nq, :dax, :stoxx].each do |name|

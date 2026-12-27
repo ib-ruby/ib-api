@@ -8,7 +8,6 @@ RSpec.describe IB::Order  do
     ib.activate_plugin 'order-prototypes'
     ib.activate_plugin 'symbols'
     ib.activate_plugin 'process-orders'
-    ib.activate_plugin 'order-flow'
 
   end
 

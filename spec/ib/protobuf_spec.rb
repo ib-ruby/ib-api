@@ -101,9 +101,87 @@ RSpec.describe IB::Protobuf do
       expect(account_value.account_value.key).to eq(:NetLiquidation)
       expect(account_summary.account_value.key).to eq(:ExcessLiquidity)
     end
+
+    it "converts option-chain expirations to dates in an Array" do
+      message = ::Protobuf::SecDefOptParameter.new(
+        reqId: 3,
+        underlyingConId: 265598,
+        tradingClass: "WFC",
+        multiplier: "100",
+        expirations: %w[20261231 20270115],
+        strikes: [70.5, 75.0]
+      )
+
+      adapted = described_class.wrap(75, message)
+
+      expect(adapted.expirations).to be_an(Array)
+      expect(adapted.expirations).to eq([Date.new(2026, 12, 31), Date.new(2027, 1, 15)])
+      expect(adapted.strikes).to eq([70.5.to_d, 75.to_d])
+    end
+
+    it "preserves open-order clearing, margin, commission, and condition fields" do
+      message = ::Protobuf::OpenOrder.new(
+        orderId: 42,
+        order: ::Protobuf::Order.new(
+          clientId: 7,
+          permId: 123456789,
+          clearingIntent: "IB",
+          conditionsCancelOrder: true,
+          conditions: [
+            ::Protobuf::OrderCondition.new(type: 1, isMore: true, price: 123.45, conId: 265598, exchange: "SMART")
+          ]
+        ),
+        orderState: ::Protobuf::OrderState.new(
+          status: "PreSubmitted",
+          initMarginChange: 100.0,
+          maintMarginChange: 50.0,
+          equityWithLoanChange: 200.0,
+          commissionAndFees: 1.25,
+          commissionAndFeesCurrency: "USD"
+        )
+      )
+
+      adapted = described_class.wrap(5, message)
+
+      expect(adapted.order.clearing_intent).to eq(:ib)
+      expect(adapted.order_state.init_margin_change).to eq(100.to_d)
+      expect(adapted.order_state.commission).to eq(1.25.to_d)
+      expect(adapted.order.conditions_cancel_order).to be(true)
+      expect(adapted.order.conditions.first).to be_a(IB::PriceCondition)
+      expect(adapted.order.conditions.first.price).to eq(123.45.to_d)
+    end
   end
 
   describe IB::Protobuf::Requests do
+    let(:request_data) do
+      { request_id: 42, local_id: 42, log_level: 1, contract: IB::Stock.new(symbol: "WFC"),
+        order: IB::Order.new(action: :buy, total_quantity: 1) }
+    end
+
+    it "maps every request name to a wire id and a protobuf class" do
+      described_class::CLASS_NAMES.each do |name, class_name|
+        expect(IB::Protobuf::MessageIds::OUTGOING).to have_key(name)
+        expect(::Protobuf.const_get(class_name)).to respond_to(:decode)
+      end
+    end
+
+    it "serializes every mapped request" do
+      missing = described_class::CLASS_NAMES.each_key.reject do |name|
+        begin
+          described_class.fields(name, request_data)
+          true
+        rescue IB::TransmissionError
+          false
+        end
+      end
+
+      expect(missing).to be_empty
+    end
+
+    it "names the protobuf request of every outgoing message" do
+      expect(IB::Protobuf::MessageIds::OUTGOING.values).to include(*IB::Messages::Outgoing::Classes.keys)
+    end
+
     it "omits an unspecified account-update model code" do
       request = described_class.build(:request_account_updates_multi, request_id: 42)
 
@@ -114,6 +192,38 @@ RSpec.describe IB::Protobuf do
       request = described_class.build(:request_account_updates_multi, request_id: 42, model_code: "Core")
 
       expect(request.to_h).to include(modelCode: "Core")
+    end
+
+    it "converts symbolic market data types to protocol numbers" do
+      request = described_class.build(:request_market_data_type, market_data_type: :delayed)
+
+      expect(request.marketDataType).to eq(3)
+    end
+
+    it "preserves numeric market data types" do
+      request = described_class.build(:request_market_data_type, market_data_type: 4)
+
+      expect(request.marketDataType).to eq(4)
+    end
+
+    it "omits an unspecified generic tick list" do
+      request = described_class.build(:request_market_data, contract: IB::Stock.new(symbol: "WFC"))
+
+      expect(request.to_h).not_to have_key(:genericTickList)
+    end
+
+    it "serializes a provided generic tick list" do
+      request = described_class.build(:request_market_data, contract: IB::Stock.new(symbol: "WFC"), tick_list: [100, 101])
+
+      expect(request.genericTickList).to eq("100,101")
+    end
+
+    it "includes the cancellation object when cancelling an order" do
+      request = described_class.build(:cancel_order, local_id: 42)
+
+      expect(request.orderId).to eq(42)
+      expect(request.orderCancel).to be_a(::Protobuf::OrderCancel)
+      expect(request.to_proto).not_to eq(::Protobuf::CancelOrderRequest.new(orderId: 42).to_proto)
     end
   end
 

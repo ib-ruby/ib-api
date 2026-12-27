@@ -7,15 +7,15 @@ describe 'Order placement'  do # :connected => true, :integration => true do
     establish_connection :gateway
     ib =  IB::Connection.current
     ib.received = true
-    ib.activate_plugin :symbols, :order_flow, :order_prototypes
+    ib.activate_plugin :symbols, :order_prototypes
   end
 
   after(:all) do
-  #  remove_open_orders
+    remove_open_orders
     close_connection
   end
 
-  context 'Placing wrong order', :slow => true, focus: true  do
+  context 'Placing wrong order', :slow => true  do
 
     before(:all) do
       ib = IB::Connection.current
@@ -110,7 +110,7 @@ describe 'Order placement'  do # :connected => true, :integration => true do
         ib.wait_for :Alert
       end
 
-      it { puts IB::Connection.current.received[:Alert].to_human }
+      it { puts IB::Connection.current.received[:Alert].map(&:to_human) }
       it { expect( IB::Connection.current.received[:Alert]).to have_at_least( 1 ).alert_message }
 
       it 'does not increase client`s next_local_id further' do
@@ -119,7 +119,7 @@ describe 'Order placement'  do # :connected => true, :integration => true do
 
       it 'does not receive Order messages' do
         ib = IB::Connection.current
-        puts  ib.received[:OrderStatus].to_human
+        puts ib.received[:OrderStatus].map(&:to_human)
         expect( ib.received?(:OrderStatus)).to be_falsy
         expect( ib.received?(:OpenOrder)).to be_falsy
       end

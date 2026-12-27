@@ -18,7 +18,7 @@ def request_con_id  sample: SAMPLE
     ib.clear_received
     raise 'Unable to verify contract, no connection' unless ib && ib.connected?
 
-    ib.send_message :RequestContractDetails, contract: sample
+    ib.send_message :RequestContractData, contract: sample
     ib.wait_for :ContractDetailsEnd
 
     ib.received[:ContractDetails].map { |message| message.contract.con_id }  # return an array of con_id's

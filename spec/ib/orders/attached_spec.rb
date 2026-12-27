@@ -5,7 +5,7 @@ def define_contracts
   @contracts = {
     :stock => IB::Symbols::Stocks.wfc,
     :butterfly  => IB::Butterfly.build( from: IB::Stock.new( symbol: :goog ), expiry: IB::Option.next_expiry,
-                                         right: :call, strike: 170, front: 165, back: 175 )
+                                         right: :call, strike: 290, front: 280, back: 300 )
   }
 end
 ## in premarket condition GTC BUY (butterfly) limit order with attached LMT SELL  fails!
@@ -21,28 +21,33 @@ describe 'Attached Orders', :connected => true, :integration => true , :us_tradi
     define_contracts
   end
 
-  after(:all) { remove_open_orders; clean_connection }
+  after(:all) { close_connection }
   # Testing different combinations of Parent + Attached Orders:
   [
-    [:stock, 100, 'DAY', 'LMT', 40], # Parent + takeprofit target
-    [:stock, 100, 'DAY', 'STP', 40], # Parent + stoploss
-    [:stock, 100, 'GTC', 'STPLMT', 40], # GTC Parent + target
-    [:butterfly, 1, 'DAY', 'LMT', 3], # Combo Parent + target
-    [:butterfly, 1, 'GTC', 'LMT',3 ] , # GTC Combo Parent + target
-    [:butterfly, 1, 'GTC', 'STPLMT', 3]  # GTC Combo Parent + stoplimit target
+    [:stock, 100, 'DAY', 'LMT', 80], # Parent + takeprofit target
+    [:stock, 100, 'DAY', 'STP', 80], # Parent + stoploss
+    [:stock, 100, 'GTC', 'STPLMT', 80], # GTC Parent + target
+    [:butterfly, 1, 'DAY', 'LMT', -10], # Combo Parent + target
+    [:butterfly, 1, 'GTC', 'LMT',-10 ] , # GTC Combo Parent + target
+    [:butterfly, 1, 'GTC', 'STPLMT', -10]  # GTC Combo Parent + stoplimit target
   ].each do |(contract, qty, tif, attach_type, price)|
     context "#{tif} BUY (#{contract}) limit order with attached #{attach_type} SELL" do
+
+    after(:all) do
+      ib = IB::Connection.current
+      ib.cancel_order @local_id_attached if @local_id_attached
+      ib.cancel_order @local_id_placed if @local_id_placed
+    end
 
     before(:all) do
       ib = IB::Connection.current
       ib.update_orders
       ib.clear_received # to avoid conflict with pre-existing Orders
       client =  ib.clients.detect{|x| x.account == ACCOUNT}
-      #p [contract, qty, tif, attach_type ]
       @the_contract = @contracts[contract]
-      the_order=  IB::Limit.order( size: qty, price: price, action: :buy, tif: tif, transmit: false )
-      @local_id_placed =  client.place  contract: @the_contract,
+      placed_order = client.place contract: @the_contract,
         order: IB::Limit.order( size: qty, price: price, action: :buy, tif: tif, transmit: false )
+      @local_id_placed = placed_order.local_id
     end
 
     context IB::Connection do
@@ -61,7 +66,7 @@ describe 'Attached Orders', :connected => true, :integration => true , :us_tradi
       context "Attaching #{attach_type} order" do
         before(:all) do
           ib = IB::Connection.current
-          @local_id_attached = place_the_order contract: @the_contract do  | the_market_price |
+          attached_order = place_the_order contract: @the_contract do  | the_market_price |
             case attach_type
             when "STPLMT"   # StopLimit-Approach
               the_stop_price =  the_market_price - (the_market_price * 0.1)  # 10%  below market price
@@ -94,6 +99,7 @@ describe 'Attached Orders', :connected => true, :integration => true , :us_tradi
             end  ## case
 
           end  # block of »place_the_order«
+          @local_id_attached = attached_order&.local_id
         end # before
 
         context IB::Connection do
