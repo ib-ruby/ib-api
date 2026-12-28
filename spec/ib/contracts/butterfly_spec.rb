@@ -3,7 +3,7 @@ require 'order_helper'
 
 RSpec.describe "IB::Butterfly" do
   before(:all) do
-    establish_connection
+    establish_contract_connection
     ib =  IB::Connection.current
     ib.activate_plugin 'verify'
     ib.activate_plugin 'spread-prototypes'

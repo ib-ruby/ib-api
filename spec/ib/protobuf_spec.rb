@@ -145,6 +145,7 @@ RSpec.describe IB::Protobuf do
         order: ::Protobuf::Order.new(
           clientId: 7,
           permId: 123456789,
+          orderRef: "integration-test-2026-12-28",
           clearingIntent: "IB",
           conditionsCancelOrder: true,
           conditions: [
@@ -164,6 +165,7 @@ RSpec.describe IB::Protobuf do
       adapted = described_class.wrap(5, message)
 
       expect(adapted.order.clearing_intent).to eq(:ib)
+      expect(adapted.order.order_ref).to eq("integration-test-2026-12-28")
       expect(adapted.order_state.init_margin_change).to eq(100.to_d)
       expect(adapted.order_state.commission).to eq(1.25.to_d)
       expect(adapted.order.conditions_cancel_order).to be(true)

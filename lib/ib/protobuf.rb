@@ -397,6 +397,7 @@ module IB
           local_id: message.orderId,
           perm_id: message.permId,
           parent_id: message.parentId,
+          order_ref: message.orderRef.presence,
           side: { "BUY" => :buy, "SELL" => :sell, "SSHORT" => :short, "SSHORTX" => :short_exempt }[message.action] || message.action.downcase.to_sym,
           total_quantity: message.totalQuantity,
           display_size: message.displaySize,

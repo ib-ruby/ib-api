@@ -131,14 +131,18 @@ The order is identified by local_id and perm_id
 Everything is carried out in a mutex-synchonized environment
 =end
   def update_order_dependent_object order_dependent_object  # :nodoc:
-   account_data  do  | a |
+    result = account_data do |account|
       order = if order_dependent_object.local_id.present?
-                a.locate_order local_id: order_dependent_object.local_id
+                account.locate_order local_id: order_dependent_object.local_id, status: nil
               else
-                a.locate_order perm_id: order_dependent_object.perm_id
+                account.locate_order perm_id: order_dependent_object.perm_id, status: nil
               end
-      yield order if order.present?
+      next unless order
+
+      yield order
+      break order
     end
+    result.is_a?(IB::Order) ? result : nil
   end
 
 

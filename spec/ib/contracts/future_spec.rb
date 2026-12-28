@@ -7,7 +7,7 @@ require 'contract_helper'
 RSpec.describe 'IB::Future#to_human', :connected => true, :integration => true do
 
   before(:all) do
-    establish_connection
+    establish_contract_connection
     ib = IB::Connection.current
     ib.activate_plugin 'verify'
     ib.activate_plugin 'symbols'

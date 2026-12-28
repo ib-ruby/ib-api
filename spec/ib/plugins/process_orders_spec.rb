@@ -138,12 +138,12 @@ describe 'Process-Orders plugin' do
 
     it 'appends a state which the order does not have yet' do
       deliver_message status_message( local_id: @order.local_id, status: 'PendingCancel' )
-      expect( @order.order_states.map(&:status) ).to eq ['Submitted', 'PendingCancel']
+      expect( @order.order_states.map(&:status) ).to eq ['New', 'Submitted', 'PendingCancel']
     end
 
     it 'does not repeat a state the order already has' do
       2.times{ deliver_message status_message( local_id: @order.local_id, status: 'PendingCancel' ) }
-      expect( @order.order_states.map(&:status) ).to eq ['Submitted', 'PendingCancel']
+      expect( @order.order_states.map(&:status) ).to eq ['New', 'Submitted', 'PendingCancel']
     end
 
     it 'falls back to the perm_id if no local_id is given' do
@@ -158,7 +158,6 @@ describe 'Process-Orders plugin' do
     end
 
     it 'keeps the states of an order which is not submitted anymore' do
-      pending 'update_order_dependent_object uses LocateOrder, whose default status filter hides the orders which are already cancelled or filled'
       @order.order_states.last.status = 'Cancelled'
       deliver_message status_message( local_id: @order.local_id, status: 'Inactive' )
       expect( @order.order_states.map(&:status) ).to include 'Inactive'
@@ -185,13 +184,13 @@ describe 'Process-Orders plugin' do
 
     it 'does not fill an order which is partially executed' do
       deliver_message execution_message( @order, cumulative_quantity: 40 )
-      expect( @order.order_states.map(&:status) ).to eq ['Submitted']
+      expect( @order.order_states.map(&:status) ).to eq ['New', 'Submitted']
       expect( account.portfolio_values.map(&:contract) ).not_to include synthetic_contract
     end
 
     it 'marks a fully executed order as filled' do
       deliver_message execution_message( @order, cumulative_quantity: 100 )
-      expect( @order.order_states.map(&:status) ).to eq ['Submitted', 'Filled']
+      expect( @order.order_states.map(&:status) ).to eq ['New', 'Submitted', 'Filled']
     end
 
     it 'updates the portfolio-value of the account' do

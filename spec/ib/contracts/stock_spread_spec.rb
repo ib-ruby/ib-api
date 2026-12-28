@@ -5,7 +5,7 @@ end
 
 RSpec.describe "IB::StockSpread" do
   before(:all) do
-    establish_connection :gateway
+    establish_contract_connection
     IB::Connection.current.activate_plugin 'spread-prototypes'
     IB::Connection.current.activate_plugin 'order-prototypes'
     IB::Connection.current.activate_plugin 'symbols'

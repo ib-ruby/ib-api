@@ -74,8 +74,17 @@ def establish_connection *plugins
   end
 end
 
+def establish_contract_connection
+  ib = IB::Connection.new **OPTS[:contract_connection].merge(logger: mock_logger)
+  ib.received = true
+  ib.try_connection!
+  ib.send_message :RequestManagedAccounts
+  ib.wait_for :ManagedAccounts, 5
+  raise "Unable to connect to the contract gateway" unless ib.received?(:ManagedAccounts)
 
-
+  puts "Contract tests with ClientId: #{ib.client_id}"
+  ib
+end
 
 # Clear logs and message collector. Output may be silenced.
 def clean_connection

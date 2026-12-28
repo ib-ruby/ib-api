@@ -2,7 +2,7 @@ require "main_helper"
 
 describe  IB::Stock do
   before(:all) do
-    establish_connection
+    establish_contract_connection
     ib = IB::Connection.current
     ib.activate_plugin 'verify'
     ib.activate_plugin 'symbols'

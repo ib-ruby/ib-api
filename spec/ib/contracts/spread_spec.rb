@@ -32,7 +32,7 @@ RSpec.describe "IB::Spread" do
   let( :the_spread ) { IB::Calendar.fabricate IB::Symbols::Futures.nq, '3m' }
 
   before(:all) do
-    establish_connection
+    establish_contract_connection
     ib = IB::Connection.current
     ib.subscribe( :Alert ){|y| puts y.to_human }
     ib.activate_plugin 'verify'

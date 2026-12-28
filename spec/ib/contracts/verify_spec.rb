@@ -5,8 +5,8 @@ RSpec.describe 'IB::Contract.verify' , #:if => :us_trading_hours,
          :connected => true, :integration => true  do
 
   before(:all) do
-    establish_connection
-    ib =  IB::Connection.current
+    establish_contract_connection
+    ib = IB::Connection.current
     ib.activate_plugin 'verify'
     ib.activate_plugin 'symbols'
     ib.subscribe( :Alert ){|y|  puts y.to_human }

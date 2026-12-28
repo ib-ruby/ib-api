@@ -6,7 +6,7 @@ RSpec.describe "IB::Straddle" do
   let ( :the_option ){ IB::Option.new  symbol: :Estx50, right: :put, strike: STRIKE_ESTX, expiry: IB::Option.next_expiry }
   let ( :the_bag ){ IB::Symbols::Combo::stoxx_straddle }
   before(:all) do
-    establish_connection :gateway
+    establish_contract_connection
     IB::Connection.current.activate_plugin 'spread-prototypes'
     IB::Connection.current.activate_plugin 'order-prototypes'
     IB::Connection.current.activate_plugin 'symbols'

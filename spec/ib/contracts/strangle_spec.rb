@@ -6,7 +6,7 @@ CALL_ES=7600
 RSpec.describe "IB::Strangle" do
   let ( :the_option ){ IB::Symbols::Options.stoxx.merge strike: PUT_ESTX }
   before(:all) do
-    establish_connection :gateway
+    establish_contract_connection
     IB::Connection.current.activate_plugin 'spread-prototypes'
     IB::Connection.current.activate_plugin 'order-prototypes'
     IB::Connection.current.activate_plugin 'symbols'

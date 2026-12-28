@@ -42,8 +42,8 @@ Thus if several Orders are placed with the same order_ref, the active one is ret
     matched_items = if search_option.nil?
               orders  # select all orders of the current account
             else
-              key,value = search_option
-              orders.find_all{|x| x[key].to_i == value.to_i }
+              key, value = search_option
+              orders.find_all { |order| order[key].to_s == value.to_s }
             end
 
       if contract.present?
@@ -158,7 +158,7 @@ Example
             the_local_id =  -1
             ib.logger.info "adjusting order-price"
           else
-            ib.logger.error "The price #{order.limit_price}/ #{order.aux_price} not confirm to the minimum price variation for #{order.contract.to_human}"
+            ib.logger.error "The price #{order.limit_price}/ #{order.aux_price} does not conform to the minimum price variation for the contract"
           end
         elsif [ 201, # Order rejected, No Trading permissions
             203, # Security is not allowed for trading
@@ -173,11 +173,13 @@ Example
       end
     end
     # transfer the received openOrder to the queue.
-    # TWS answers an order with an alert (399) before the openOrder echo, so this
-    # subscriber regularly runs into an already closed queue. Pushing into a closed
-    # queue raises ClosedQueueError here, in the reader thread, which kills the
-    # connection (Thread.abort_on_exception)
-    sb = ib.subscribe( :OpenOrder ){|m| q << m.order if !q.closed? && m.order.local_id.to_i == the_local_id.to_i }
+    sb = ib.subscribe( :OpenOrder ) do |message|
+      next if q.closed? || message.order.local_id.to_i != the_local_id.to_i
+
+      q << message.order
+    rescue ClosedQueueError
+      nil
+    end
     #  modify order (parameter)
     order.account =  account  # assign the account_id to the account-field of IB::Order
     self.orders.save_insert order, :order_ref

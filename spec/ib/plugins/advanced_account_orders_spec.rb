@@ -32,13 +32,22 @@ describe 'Advanced-Account plugin: transmitting orders' do
     @account = @ib.clients.detect{|a| a.account == ACCOUNT }
     @foreign_orders =  @account.orders.map(&:local_id)
     @placed = []
+    @order_ref = "ib-api-integration-#{SecureRandom.hex(8)}"
     @contract =  IB::Stock.new( symbol: SAMPLE.symbol, currency: 'USD', exchange: 'SMART' ).verify.first
     puts "Contract: #{@contract.to_human}   Orders before: #{@foreign_orders}"
   end
 
   after(:all) do
-    # safety net: none of the orders of this example group survives the session
-    @placed.compact.each{|local_id| @ib.cancel_order local_id } if @ib.connected?
+    if @ib.connected?
+      @ib.clear_received :OpenOrder, :OpenOrderEnd
+      @ib.send_message :RequestAllOpenOrders
+      @ib.wait_for :OpenOrderEnd, 5
+      local_ids = @ib.received[:OpenOrder].select do |message|
+        message.order.order_ref == @order_ref
+      end.map(&:local_id)
+      @placed.compact.each { |local_id| local_ids << local_id }
+      @ib.cancel_order(*local_ids.uniq) unless local_ids.empty?
+    end
     close_connection
   end
 
@@ -78,7 +87,8 @@ describe 'Advanced-Account plugin: transmitting orders' do
 
   describe '#preview' do
     before(:all) do
-      @order =  IB::Market.order( action: :buy, size: 100 )
+      @order = IB::Limit.order(action: :buy, size: 100, tif: :day,
+                               price: 0.01, order_ref: @order_ref)
       @preview =  @account.preview( order: @order, contract: @contract )
     end
 
@@ -117,8 +127,9 @@ describe 'Advanced-Account plugin: transmitting orders' do
   describe '#place_order' do
     before(:all) do
       skip 'no market data for the sample contract' unless reference_price
-      @order =  IB::Limit.order( action: :buy, size: 100, tif: :day,
-                                 price: (reference_price * 0.9).round(2) )
+      @order = IB::Limit.order(action: :buy, size: 100, tif: :day,
+                               price: (reference_price * 0.9).round(2),
+                               order_ref: @order_ref)
       @placed_order =  @account.place_order( order: @order, contract: @contract )
       @placed << @placed_order.local_id
     end
@@ -158,13 +169,13 @@ describe 'Advanced-Account plugin: transmitting orders' do
     end
 
     it 'does not erase the orders which were already present' do
-      pending 'place_order files the new order keyed by order_ref, so it replaces a stored order which has no order_ref either'
       expect( account.orders.map(&:local_id) ).to include(*@foreign_orders)
     end
 
     it 'is found by locate_order' do
       expect( account.locate_order( local_id: subject.local_id ).perm_id ).to eq subject.perm_id
       expect( account.locate_order( perm_id: subject.perm_id ).local_id ).to eq subject.local_id
+      expect( account.locate_order( order_ref: @order_ref ).local_id ).to eq subject.local_id
       expect( account.locate_order( con_id: @contract.con_id, status: /Submitted/ ).local_id ).to eq subject.local_id
     end
 
@@ -239,10 +250,13 @@ describe 'Advanced-Account plugin: transmitting orders' do
 
       it 'disappears from the open orders' do
         @ib.wait_for( 5 ){ @statuses.any?{|m| m.status =~ /^Cancel/ } }
-        @ib.clear_received :OpenOrder, :OpenOrderEnd
-        @ib.send_message :RequestAllOpenOrders
-        @ib.wait_for :OpenOrderEnd, 5
-        expect( @ib.received[:OpenOrder].map{|m| m.order.local_id } ).not_to include @placed_order.local_id
+        removed = @ib.wait_for( 10 ) do
+          @ib.clear_received :OpenOrder, :OpenOrderEnd
+          @ib.send_message :RequestAllOpenOrders
+          @ib.wait_for :OpenOrderEnd, 5
+          !@ib.received[:OpenOrder].map { |message| message.order.local_id }.include?(@placed_order.local_id)
+        end
+        expect( removed ).to be_truthy
       end
 
       it 'does not touch the orders of other sessions' do
@@ -341,8 +355,9 @@ describe 'Advanced-Account plugin: transmitting orders' do
 
     it 'raises if TWS refuses a price which does not fit the min_tick' do
       skip 'no market data for the sample contract' unless reference_price
-      order =  IB::Limit.order( action: :buy, size: 100, tif: :day,
-                               price: (reference_price * 0.9).round(3) )
+      order = IB::Limit.order(action: :buy, size: 100, tif: :day,
+                              price: (reference_price * 0.9).round(3),
+                              order_ref: @order_ref)
       rejected = nil
       transmitted = nil
       begin
