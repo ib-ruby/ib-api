@@ -90,6 +90,24 @@ RSpec.describe IB::Protobuf do
   end
 
   describe IB::Protobuf::MessageAdapter do
+    it "decodes execution liquidation and numeric quantities" do
+      execution = ::Protobuf::ExecutionDetails.new(
+        reqId: 42,
+        execution: ::Protobuf::Execution.new(
+          orderId: 42, execId: "paper-execution", orderRef: "paper-run",
+          acctNumber: "DU123", side: "BUY", shares: "1.5", price: 1.25,
+          permId: 123, clientId: 7, isLiquidation: false, cumQty: "1.5", avgPrice: 1.25
+        ),
+        contract: ::Protobuf::Contract.new(conId: 12087792, symbol: "EUR", secType: "CASH")
+      )
+
+      adapted = described_class.wrap(11, execution)
+
+      expect(adapted.execution.liquidation).to eq(false)
+      expect(adapted.execution.quantity.to_d).to eq(1.5.to_d)
+      expect(adapted.execution.order_ref).to eq("paper-run")
+    end
+
     it "converts account value keys to symbols" do
       account_value = described_class.wrap(6, ::Protobuf::AccountValue.new(
         key: "NetLiquidation", value: "100.0", currency: "USD", accountName: "DU123"
@@ -145,11 +163,18 @@ RSpec.describe IB::Protobuf do
         order: ::Protobuf::Order.new(
           clientId: 7,
           permId: 123456789,
+          totalQuantity: "100.5",
           orderRef: "integration-test-2026-12-28",
           clearingIntent: "IB",
+          algoStrategy: "Adaptive",
+          algoParams: { "adaptivePriority" => "Patient" },
+          algoId: "adaptive-id",
+          discretionaryAmt: 0.25,
           conditionsCancelOrder: true,
+          conditionsIgnoreRth: true,
           conditions: [
-            ::Protobuf::OrderCondition.new(type: 1, isMore: true, price: 123.45, conId: 265598, exchange: "SMART")
+            ::Protobuf::OrderCondition.new(type: 1, isConjunctionConnection: true, isMore: true, price: 123.45, conId: 265598, exchange: "SMART"),
+            ::Protobuf::OrderCondition.new(type: 5, isConjunctionConnection: false, secType: "STK", exchange: "NYSE", symbol: "GE")
           ]
         ),
         orderState: ::Protobuf::OrderState.new(
@@ -166,6 +191,17 @@ RSpec.describe IB::Protobuf do
 
       expect(adapted.order.clearing_intent).to eq(:ib)
       expect(adapted.order.order_ref).to eq("integration-test-2026-12-28")
+      expect(adapted.order.total_quantity).to eq(100.5.to_d)
+      expect(adapted.order.total_quantity.abs).to eq(100.5.to_d)
+      expect(adapted.order.algo_strategy).to eq("Adaptive")
+      expect(adapted.order.algo_params).to eq("adaptivePriority" => "Patient")
+      expect(adapted.order.algo_id).to eq("adaptive-id")
+      expect(adapted.order.discretionary_amount).to eq(0.25.to_d)
+      expect(adapted.order.conditions_ignore_rth).to be(true)
+      expect(adapted.order.conditions.first.conjunction_connection).to eq(:and)
+      expect(adapted.order.conditions.last.conjunction_connection).to eq(:or)
+      expect(adapted.order.conditions.last.contract.symbol).to eq("GE")
+      expect(adapted.order.conditions.last.contract.sec_type).to eq(:stock)
       expect(adapted.order_state.init_margin_change).to eq(100.to_d)
       expect(adapted.order_state.commission).to eq(1.25.to_d)
       expect(adapted.order.conditions_cancel_order).to be(true)
@@ -268,6 +304,51 @@ RSpec.describe IB::Protobuf do
       end
 
       expect(values).to eq(["20270115", "20270115", "20270115", "20270115", "202701"])
+    end
+
+    it "serializes algo strategies, parameters, and condition flags" do
+      IB::Connection.new(host: "localhost:1").activate_plugin "order-prototypes"
+      order = IB::Adaptive.order(
+        action: :buy, size: 100, price: 10, tif: :day,
+        algo_params: { adaptivePriority: "Patient" },
+        algo_id: "adaptive-id", conditions_cancel_order: true,
+        conditions_ignore_rth: true
+      )
+
+      message = described_class.order(order)
+
+      expect(message.algoStrategy).to eq("Adaptive")
+      expect(message.algoParams.to_h).to eq("adaptivePriority" => "Patient")
+      expect(message.algoId).to eq("adaptive-id")
+      expect(message.conditionsCancelOrder).to be(true)
+      expect(message.conditionsIgnoreRth).to be(true)
+    end
+
+    it "serializes every supported order condition with official conjunction and field semantics" do
+      contract = IB::Contract.new(con_id: 498843743, exchange: "SMART", sec_type: :stock,
+                                  symbol: "GE", primary_exchange: "NYSE")
+      conditions = [
+        IB::PriceCondition.new(contract: contract, price: 12.34, operator: ">=", trigger_method: :last),
+        IB::TimeCondition.new(time: "20261231 23:59:59 UTC", operator: ">=", conjunction_connection: :or),
+        IB::MarginCondition.new(percent: 45, operator: "<="),
+        IB::ExecutionCondition.new(contract: contract),
+        IB::VolumeCondition.new(contract: contract, volume: 1000, operator: ">="),
+        IB::PercentChangeCondition.new(contract: contract, percent_change: 5.5, operator: ">=")
+      ]
+
+      serialized = described_class.conditions(conditions)
+
+      expect(serialized.map { |condition| condition[:type] }).to eq([1, 3, 4, 5, 6, 7])
+      expect(serialized[0]).to include(price: 12.34, conId: 498843743, exchange: "SMART", triggerMethod: 2, isMore: true, isConjunctionConnection: true)
+      expect(serialized[1][:time]).to eq("20261231 23:59:59 UTC")
+      expect(serialized[1][:isConjunctionConnection]).to be(false)
+      expect(serialized[2][:percent]).to eq(45)
+      expect(serialized[2][:isMore]).to be(false)
+      expect(serialized[3]).to include(exchange: "NYSE", symbol: "GE", secType: "STK", isConjunctionConnection: true)
+      expect(serialized[3]).not_to have_key(:conId)
+      expect(serialized[3]).not_to have_key(:isMore)
+      expect(serialized[4][:volume]).to eq(1000)
+      expect(serialized[5][:changePercent]).to eq(5.5)
     end
 
     it "converts existing project models to official field values" do

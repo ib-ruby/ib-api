@@ -319,16 +319,20 @@ module IB
         conditions.map { |condition| condition(condition) } unless conditions.to_a.empty?
       end
 
-      # Inverse of MessageAdapter#build_order_condition. As in the text protocol a
-      # condition identifies its contract by con_id and exchange only.
       def condition(condition)
         fields = {
           type: condition.condition_type,
-          isMore: condition.operator.to_s != "<=",
-          isConjunctionConnection: condition.conjunction_connection.to_s.to_sym == :or,
-          conId: positive_or_zero_integer(condition.contract&.con_id),
+          isConjunctionConnection: condition.conjunction_connection.to_s.to_sym == :and,
           exchange: nonempty(condition.contract&.exchange)
         }
+        if condition.is_a?(IB::ExecutionCondition)
+          fields[:secType] = contract_sec_type(condition.contract)
+          fields[:symbol] = nonempty(condition.contract&.symbol)
+          fields[:exchange] = nonempty(condition.contract&.primary_exchange) || fields[:exchange]
+        else
+          fields[:isMore] = condition.operator.to_s != "<="
+          fields[:conId] = positive_or_zero_integer(condition.contract&.con_id)
+        end
         case condition
         when IB::PriceCondition
           fields[:price] = float_or_nil(condition.price)
@@ -398,8 +402,11 @@ module IB
           perm_id: message.permId,
           parent_id: message.parentId,
           order_ref: message.orderRef.presence,
+          algo_strategy: message.algoStrategy.presence,
+          algo_params: message.algoParams.to_h,
+          algo_id: message.algoId.presence,
           side: { "BUY" => :buy, "SELL" => :sell, "SSHORT" => :short, "SSHORTX" => :short_exempt }[message.action] || message.action.downcase.to_sym,
-          total_quantity: message.totalQuantity,
+          total_quantity: message.totalQuantity.to_d,
           display_size: message.displaySize,
           order_type: IB::CODES[:order_type].key(message.orderType) || message.orderType.downcase.to_sym,
           limit_price: message.lmtPrice,

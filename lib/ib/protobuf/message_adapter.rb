@@ -221,8 +221,10 @@ module IB
         }
 
         adapted_order = Models.from_order(order)
-        adapted_order.conditions = order.conditions.map { |condition| build_order_condition(condition) }
+        adapted_order.conditions = order.conditions.filter_map { |condition| build_order_condition(condition) }
         adapted_order.conditions_cancel_order = order.conditionsCancelOrder
+        adapted_order.conditions_ignore_rth = order.conditionsIgnoreRth
+        adapted_order.discretionary_amount = order.discretionaryAmt.to_d
         adapted_order.order_states.push(IB::OrderState.new(order_state))
 
         {
@@ -233,20 +235,29 @@ module IB
       end
 
       def build_order_condition(condition)
+        conjunction = condition.isConjunctionConnection ? :and : :or
         common = {
-          conjunction_connection: condition.isConjunctionConnection ? :or : :and,
+          conjunction_connection: conjunction,
           operator: condition.isMore ? ">=" : "<="
         }
+        common.delete(:operator) if condition.type == 5
         contract = build_condition_contract(condition)
         case condition.type
-        when 1 then IB::PriceCondition.new(common.merge(price: condition.price.to_d, trigger_method: condition.triggerMethod, contract: contract))
+        when 1 then IB::PriceCondition.new(common.merge(price: decimal_or_nil(condition, :price), trigger_method: condition.triggerMethod, contract: contract))
         when 3 then IB::TimeCondition.new(common.merge(time: condition.time))
         when 4 then IB::MarginCondition.new(common.merge(percent: condition.percent))
         when 5 then IB::ExecutionCondition.new(common.merge(contract: contract))
         when 6 then IB::VolumeCondition.new(common.merge(volume: condition.volume, contract: contract))
-        when 7 then IB::PercentChangeCondition.new(common.merge(percent_change: condition.changePercent.to_d, contract: contract))
-        else IB::OrderCondition.new(common.merge(contract: contract))
+        when 7 then IB::PercentChangeCondition.new(common.merge(percent_change: decimal_or_nil(condition, :changePercent), contract: contract))
+        else nil
         end
+      end
+
+      def decimal_or_nil(condition, field)
+        return unless condition.to_h.key?(field)
+
+        value = condition.public_send(field)
+        value.to_d unless IB::Protobuf::UNSET_VALUES.include?(value)
       end
 
       def build_condition_contract(condition)
@@ -262,7 +273,7 @@ module IB
 
       def order_condition(condition)
         {
-          conjunction_connection: condition.isConjunctionConnection ? :or : :and,
+          conjunction_connection: condition.isConjunctionConnection ? :and : :or,
           operator: condition.isMore ? ">=" : "<=",
           percent: condition.percent,
           percent_change: condition.changePercent.to_d,
@@ -308,7 +319,7 @@ module IB
             price: execution.price.to_d,
             perm_id: execution.permId,
             client_id: execution.clientId,
-            liquidation: execution.liquidation,
+            liquidation: execution.isLiquidation,
             cumulative_quantity: execution.cumQty.to_d,
             average_price: execution.avgPrice.to_d,
             order_ref: execution.orderRef,
