@@ -19,7 +19,9 @@ module IB
       :max_commission, # The possible max range of the actual order commission.
 
       :commission_currency, # String: Shows the currency of the commission.
-      :warning_text, # String: Displays a warning message if warranted.
+      :warning_text,
+      :completed_status, # String: TWS completion description, e.g. "Filled Size: 1".
+      :completed_time,   # String: TWS completion timestamp when supplied.
 
       :market_cap_price  # messages#incomming#orderstae#vers. 11
 

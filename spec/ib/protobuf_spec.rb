@@ -210,6 +210,44 @@ RSpec.describe IB::Protobuf do
       expect(adapted.order.conditions.first).to be_a(IB::PriceCondition)
       expect(adapted.order.conditions.first.price).to eq(123.45.to_d)
     end
+
+    it "adapts completed orders with their contract and final order state" do
+      message = ::Protobuf::CompletedOrder.new(
+        contract: ::Protobuf::Contract.new(
+          conId: 12345, symbol: "AAPL", secType: "STK", exchange: "SMART", currency: "USD"
+        ),
+        order: ::Protobuf::Order.new(
+          orderId: 0, clientId: 0, permId: 999, parentId: 0, action: "BUY", totalQuantity: "1",
+          orderType: "LMT", lmtPrice: 8.5, tif: "DAY", account: "DU1", transmit: false
+        ),
+        orderState: ::Protobuf::OrderState.new(
+          status: "Filled", completedStatus: "Filled Size: 1",
+          completedTime: "20261228 08:29:19 Africa/Abidjan", averagePrice: 8.5,
+          commissionAndFees: 0.5, commissionAndFeesCurrency: "USD"
+        )
+      )
+
+      adapted = described_class.wrap(101, message)
+
+      expect(adapted).to be_a(IB::Messages::Incoming::CompletedOrder)
+      expect(adapted.local_id).to be_nil
+      expect(adapted.perm_id).to eq(999)
+      expect(adapted.status).to eq("Filled")
+      expect(adapted.order).to be_a(IB::Order)
+      expect(adapted.order.order_states.map(&:status)).to eq(["Filled"])
+      expect(adapted.order_state.completed_status).to eq("Filled Size: 1")
+      expect(adapted.order_state.completed_time).to eq("20261228 08:29:19 Africa/Abidjan")
+      expect(adapted.contract).to be_a(IB::Stock)
+      expect(adapted.contract.symbol).to eq("AAPL")
+    end
+
+    it "builds an empty completed order without requiring absent fields" do
+      adapted = described_class.wrap(101, ::Protobuf::CompletedOrder.new)
+
+      expect(adapted.order).to be_a(IB::Order)
+      expect(adapted.order_state).to be_a(IB::OrderState)
+      expect(adapted.contract).to be_nil
+    end
   end
 
   describe IB::Protobuf::Requests do
@@ -252,6 +290,11 @@ RSpec.describe IB::Protobuf do
       request = described_class.build(:request_account_updates_multi, request_id: 42, model_code: "Core")
 
       expect(request.to_h).to include(modelCode: "Core")
+    end
+
+    it "requests completed orders for this API client only when requested" do
+      expect(described_class.build(:request_completed_orders).apiOnly).to be(false)
+      expect(described_class.build(:request_completed_orders, api_only: true).apiOnly).to be(true)
     end
 
     it "converts symbolic market data types to protocol numbers" do

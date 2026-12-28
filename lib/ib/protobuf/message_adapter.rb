@@ -59,6 +59,7 @@ module IB
         when 89 then histogram_data(message)
         when 90 then historical_data_update(message)
         when 99 then tick_by_tick(message)
+        when 101 then completed_order(message)
         when 108 then historical_data_end(message)
         when 109 then { time: message.currentTimeInMillis }
         else message.to_h.transform_keys(&:to_sym)
@@ -225,6 +226,55 @@ module IB
         adapted_order.conditions_cancel_order = order.conditionsCancelOrder
         adapted_order.conditions_ignore_rth = order.conditionsIgnoreRth
         adapted_order.discretionary_amount = order.discretionaryAmt.to_d
+        adapted_order.order_states.push(IB::OrderState.new(order_state))
+
+        {
+          order: adapted_order.attributes.merge(conditions: adapted_order.conditions),
+          contract: contract_fields(message),
+          order_state: order_state
+        }
+      end
+
+      def completed_order(message)
+        order = message.order
+        state = message.orderState
+        return {} unless order && state
+
+        fields = order.to_h
+        local_id = fields[:orderId]&.positive? ? fields[:orderId] : nil
+        order_state = {
+          local_id: local_id,
+          perm_id: fields[:permId],
+          parent_id: fields[:parentId],
+          client_id: fields[:clientId],
+          status: state.status.presence,
+          completed_status: state.completedStatus.presence,
+          completed_time: state.completedTime.presence,
+          warning_text: state.warningText,
+          average_price: state.averagePrice.to_d,
+          price: state.currentPrice.to_d,
+          init_margin_before: state.initMarginBefore.to_d,
+          maint_margin_before: state.maintMarginBefore.to_d,
+          equity_with_loan_before: state.equityWithLoanBefore.to_d,
+          init_margin_change: state.initMarginChange.to_d,
+          maint_margin_change: state.maintMarginChange.to_d,
+          equity_with_loan_change: state.equityWithLoanChange.to_d,
+          init_margin_after: state.initMarginAfter.to_d,
+          maint_margin_after: state.maintMarginAfter.to_d,
+          equity_with_loan_after: state.equityWithLoanAfter.to_d,
+          commission: state.commissionAndFees.to_d,
+          min_commission: state.minCommissionAndFees.to_d,
+          max_commission: state.maxCommissionAndFees.to_d,
+          commission_currency: state.commissionAndFeesCurrency
+        }
+
+        adapted_order = Models.from_order(order)
+        adapted_order.local_id = local_id
+        adapted_order.perm_id = fields[:permId]
+        adapted_order.parent_id = fields[:parentId]
+        adapted_order.client_id = fields[:clientId]
+        adapted_order.conditions = order.conditions.map { |condition| build_order_condition(condition) }
+        adapted_order.conditions_cancel_order = order.conditionsCancelOrder
         adapted_order.order_states.push(IB::OrderState.new(order_state))
 
         {

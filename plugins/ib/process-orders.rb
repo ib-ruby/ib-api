@@ -17,6 +17,10 @@ Extends IB::Connection
   (aliased as UpdateOrders) erases account.orders and requests open-orders from the TWS
   and populates Account#Orders
 
+* request_completed_orders
+
+  requests the orders which left the open state during the session and returns them
+
 =end
   module ProcessOrders
   protected
@@ -123,6 +127,44 @@ Extends IB::Connection
   end
 
   alias update_orders request_open_orders
+
+
+  # Requests the orders which left the open state during the actual session,
+  # eg. were executed or cancelled. They are not stored in Account#orders, as
+  # they are no longer actionable.
+  #
+  # Waits until the CompletedOrdersEnd-Message is received and returns new
+  # IB::Order instances with their contracts and final states.
+  #
+  # api_only:: restrict the list to the orders placed through this API-client
+  # timeout:: maximum seconds to wait for CompletedOrdersEnd
+
+  public
+  def request_completed_orders api_only: false, timeout: 10
+    completed = []
+    finished = Queue.new
+    subscription = subscribe(:CompletedOrder, :CompletedOrdersEnd) do |msg|
+      case msg
+      when Messages::Incoming::CompletedOrder
+        order = msg.order
+        order.contract = msg.contract
+        completed << order
+      when Messages::Incoming::CompletedOrdersEnd
+        finished << true unless finished.closed?
+      end
+    end
+    send_message :request_completed_orders, api_only: api_only
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+    until finished.size.positive? || Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
+      reader_running? ? sleep(0.05) : process_messages
+    end
+    error "Timeout waiting for CompletedOrdersEnd", :reader unless finished.size.positive?
+
+    logger.info { "Completed orders received: #{completed.size}" }
+    completed
+  ensure
+    unsubscribe subscription if subscription
+  end
 
   private
 =begin

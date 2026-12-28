@@ -173,8 +173,58 @@ module IB
       HistoricalTicksBidAsk = def_message 97, [:request_id, :int], [:ticks, :array]
       HistoricalTicksLast = def_message 98, [:request_id, :int], [:ticks, :array]
       OrderBound = def_message 100, [:order_id, :int], [:api_client_id, :int], [:perm_id, :int]
-      CompletedOrder = def_message 101, [:order, :hash], [:contract, :hash]
+      CompletedOrder = def_message 101, [:order, :hash], [:contract, :hash], [:order_state, :hash]
       CompletedOrdersEnd = def_message 102
+
+      class CompletedOrder
+        # Accessors to make CompletedOrder API-compatible with OpenOrder
+
+        def client_id
+          order.client_id
+        end
+
+        def parent_id
+          order.parent_id
+        end
+
+        def perm_id
+          order.perm_id
+        end
+
+        def local_id
+          order.local_id
+        end
+
+        alias order_id local_id
+
+        def status
+          order.status
+        end
+
+        def conditions
+          order.conditions
+        end
+
+        # Object accessors
+
+        def order
+          @order ||= IB::Order.new(@data.fetch(:order, {}).merge(order_state: order_state))
+        end
+
+        def order_state
+          @order_state ||= IB::OrderState.new(@data.fetch(:order_state, {}))
+        end
+
+        def contract
+          attributes = @data.fetch(:contract, {})
+          @contract ||= IB::Contract.build(attributes) if attributes[:sec_type] || attributes['sec_type']
+        end
+
+        def to_human
+          "<CompletedOrder: #{contract.to_human} #{order.to_human}>"
+        end
+
+      end # class CompletedOrder
       ReplaceFAEnd = def_message 103, [:request_id, :int], [:text, :string]
       WshMetaData = def_message 104, [:request_id, :int]
       WshEventData = def_message 105, [:request_id, :int]

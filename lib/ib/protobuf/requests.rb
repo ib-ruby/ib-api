@@ -38,6 +38,8 @@ module IB
           {}
         when :request_auto_open_orders
           { autoBind: !!data[:auto_bind] }
+        when :request_completed_orders
+          { apiOnly: boolean(data[:api_only]) }
         when :request_executions
           { reqId: id(data), executionFilter: { clientId: data[:client_id], acctCode: data[:account], time: data[:time], symbol: data[:symbol], secType: data[:sec_type], exchange: data[:exchange], side: data[:side] }.compact }
         when :place_order
@@ -202,6 +204,7 @@ module IB
         set_server_log_level: :SetServerLogLevelRequest,
         request_auto_open_orders: :AutoOpenOrdersRequest,
         request_all_open_orders: :AllOpenOrdersRequest,
+        request_completed_orders: :CompletedOrdersRequest,
         request_managed_accounts: :ManagedAccountsRequest,
         request_fa: :FARequest,
         replace_fa: :FAReplace,
