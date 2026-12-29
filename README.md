@@ -9,8 +9,9 @@ Ruby interface to the Interactive Brokers API — TWS and IB Gateway.
 > subscriptions, plugins — kept its shape; what changed is how a request is serialized
 > and how an answer is decoded.
 >
-> The gem is in its live-testing round and **will be published
-> on rubygems within the next days.**
+> The gem is published: `gem install ib-api`. Its documentation lives in
+> [`docs/`](docs/index.md) and is rendered at
+> [ib-ruby.github.io/ib-api](https://ib-ruby.github.io/ib-api/).
 
 ---
 
@@ -32,7 +33,7 @@ Ruby interface to the Interactive Brokers API — TWS and IB Gateway.
   Incoming: protobuf → the known `IB::Messages::Incoming` classes
   (`IB::Protobuf::MessageAdapter`). `subscribe`, `wait_for`, `received` and `to_human`
   behave exactly as before.
-* 56 outgoing requests are wired end-to-end. An id which has no request builder yet
+* 57 outgoing requests are wired end-to-end. An id which has no request builder yet
   raises `IB::TransmissionError` and can still be sent through
   `IB::Protobuf::Client#send` — see [Going raw](#going-raw).
 
@@ -54,6 +55,11 @@ Ruby interface to the Interactive Brokers API — TWS and IB Gateway.
   the change locally and stays silent.
 * `ScannerData` carries a whole result set; its end is announced by an own
   `ScannerDataEnd` message.
+* Orders which left the book are retrievable: `ib.request_completed_orders`
+  (`api_only:`, `timeout:`) returns them as `IB::Order`s with their contracts and final
+  order states. The `CompletedOrder` message answers `order`, `contract` and `order_state`
+  as an `OpenOrder` does and adds `completed_status` and `completed_time`;
+  `CompletedOrdersEnd` closes the list.
 * Version 1054.1 — the version number names the IB API release whose protobuf
   definitions are shipped.
 
@@ -71,7 +77,7 @@ The full history is in [changelog.md](changelog.md).
 | Server versions | 201 – 228 (verified live against 228) |
 | Client version range | `v100..228` |
 | Message classes | 200 generated `.proto` classes |
-| Outgoing message ids | 85 known, 56 with request serializers |
+| Outgoing message ids | 85 known, 57 with request serializers |
 | Incoming message ids | 81 decoded and adapted into `IB::Messages::Incoming` |
 | Runtime | a reader thread, thread-safe send/subscribe, no manual polling |
 
@@ -96,9 +102,9 @@ single source of truth; sending something newer than the connected server raises
 | 215 | cancel contract data, cancel historical ticks |
 | 219 / 221 | config request / config update |
 
-The table describes the protocol, not the wrapper. 56 of the 85 outgoing ids have a
+The table describes the protocol, not the wrapper. 57 of the 85 outgoing ids have a
 request builder today; the remaining ones — `request_pnl(_single)`,
-`request_historical_ticks`, `request_tick_by_tick_data`, `request_completed_orders`,
+`request_historical_ticks`, `request_tick_by_tick_data`,
 `request_matching_symbols`, `request_smart_components`, `request_soft_dollar_tiers`,
 `request_market_rule`, `request_user_info`, `request_current_time_in_millis`,
 `request_wsh_meta_data`, `request_wsh_event_data`, their cancel counterparts,

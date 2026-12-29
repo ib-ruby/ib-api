@@ -81,4 +81,18 @@ Changelog
 |           | Added option-chain selection fixes and paper-only integration coverage for
               order types, algo strategies, conditions, and execution decoding.
 
+| 29.12.2026 | **Completed orders.** `Connection#request_completed_orders` (message-id 99,
+              server version 204) asks the server for the orders which left the book and
+              returns them as `IB::Order`s with their contracts and their final order
+              states. They are not added to `Account#orders` - they are not actionable
+              and `locate_order` would not find them. The request builders stand at 57
+              of the 85 outgoing ids.
+|           | `CompletedOrder` answers `order`, `contract` and `order_state` as
+              `OpenOrder` does and adds `completed_status` and `completed_time`;
+              `CompletedOrdersEnd` closes the list. The request has no constant in
+              `IB::Messages::Outgoing`, so by hand it takes the snake_case name.
+|           | The documentation moved from the ib-doc repository into `docs/` of this
+              one. It is built by GitHub Actions and published at
+              https://ib-ruby.github.io/ib-api/
+
 
