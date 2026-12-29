@@ -1,0 +1,168 @@
+# This is your sidebar TOC. The sidebar code loops through sections here and provides the appropriate formatting.
+
+entries:
+- title: sidebar
+  product: ib-ruby
+  version: v1054.1
+  folders:
+
+  - title: Overview
+    output: web
+    folderitems:
+
+    - title: The IB-Ruby Project
+      url: /index.html
+      output: web
+      type: homepage
+
+    - title: Introduction
+      url: /ibruby_introduction.html
+      output: web, pdf
+
+    - title: Support
+      url: /ibruby_support.html
+      output: web, pdf
+
+  - title: Installation
+    output: web
+    folderitems:
+
+    - title: Setup Ruby and Install the Software
+      url: /Setup_Ruby_and_Install_the_Software.html
+      output: web, pdf
+
+    - title: Create a new Project
+      url: /Create_a_new_project.html
+      output: web, pdf
+
+    - title: The Test Suite
+      url: /testing.html
+      output: web, pdf
+
+  - title: Connection and Plugins
+    output: web
+    folderitems:
+
+    - title: Connect to the TWS
+      url: /connect_to_tws.html
+      output: web, pdf
+
+    - title: IB-Connection
+      url: /connection.html
+      output: web, pdf
+
+    - title: Plugins
+      url: /ibruby_plugins.html
+      output: web, pdf
+
+    - title: IB-Ruby Console
+      url: /console.html
+      output: web, pdf
+
+    - title: Jupyter Notebooks
+      url: /notebook.html
+      output: web, pdf
+
+  - title: Messages
+    output: web
+    folderitems:
+
+    - title: List of Messages
+      url: /message_correct_arguments.html
+      output: web, pdf
+
+    - title: Request-ID
+      url: /message_request_id.html
+      output: web, pdf
+
+    - title: Request Market-Data
+      url: /message_marketdata.html
+      output: web, pdf
+
+  - title: Contracts
+    output: web
+    folderitems:
+
+    - title: Specify and Query
+      url: /Specify_and_query_contracts.html
+      output: web
+
+    - title: Verify
+      url: /Verify_contracts.html
+      output: web
+
+    - title: Merge and Essential
+      url: /contract_merge_and_essential.html
+      output: web
+
+    - title: Market Price
+      url: /market_price.html
+      output: web
+
+    - title: Historical Data
+      url: /Historical_data.html
+      output: web
+
+    - title: Expiry vs. Last-Trading-Day
+      url: /expiry_and_last_trading_day.html
+      output: web
+
+    - title: Watchlists
+      url: /watchlists.html
+      output: web
+
+    - title: Spread Prototypes
+      url: /spreads.html
+      output: web
+
+    - title: Rolling of Options and Futures
+      url: /roll-options.html
+      output: web
+
+    - title: Option-Chains
+      url: /atm_options.html
+      output: web
+
+    - title: Option-Greeks
+      url: /option_greeks.html
+      output: web
+
+  - title: Orders
+    output: web
+    folderitems:
+
+    - title: Prototypes
+      url: /order_prototypes.html
+      output: web
+
+    - title: Placing Orders (plain vanilla)
+      url: /order_placement.html
+      output: web
+
+    - title: Preview and Margin Impact
+      url: /order_preview.html
+      output: web
+
+    - title: Placing Orders (advanced)
+      url: /order_workflow.html
+      output: web
+
+  - title: Accounts
+    output: web
+    folderitems:
+
+      - title: Overview
+        url: /account_overview.html
+        output: web
+
+      - title: Account-based Operations
+        url: /account_based_operations.html
+        output: web
+
+  - title: Models and Persistence
+    output: web
+    folderitems:
+
+      - title: Overview
+        url: /database_overview.html
+        output: web
