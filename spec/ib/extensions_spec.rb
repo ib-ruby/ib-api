@@ -9,7 +9,11 @@ RSpec.describe ClassExtensions do
   end
   context "Time-Extensions" do
     Given( :the_time ){ Time.now }
-    Then{ the_time.to_ib == the_time.strftime("%Y%m%d-%H:%M:%S") }
+    # to_ib renders UTC unless a timezone is named, so the comparison has to be
+    # made against the UTC components; comparing local ones only holds on a
+    # machine whose own zone is UTC.
+    Then{ the_time.to_ib == the_time.getutc.strftime("%Y%m%d-%H:%M:%S") }
+    Then{ the_time.to_ib( "CET" ) == the_time.strftime("%Y%m%d %H:%M:%S CET") }
   end
 
   # Numeric positive Values are true, zero and below is false

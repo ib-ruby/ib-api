@@ -4,15 +4,20 @@ describe  IB::Connection do
   Given( :ib  ) { IB::Connection.new }
   Then { ib.is_a? IB::Connection }
 
-  # Check if all Messages are defined
-  # There are  51 Incoming Message classes
+  # Check if all Messages are defined. The counts are not pinned: they move
+  # with every message the protobuf tables gain. What must hold is that every
+  # incoming message-id is answered by a class and that each class registers
+  # itself under its own id. Classes which are never decoded from the wire --
+  # ScannerDataEnd is synthesised by Connection#deliver_messages -- need no id.
   Given( :in_classes ){ IB::Messages::Incoming::Classes }
   Then{  in_classes.is_a? Hash }
-  Then{  in_classes.size == 51 }
+  Then{ ( IB::Protobuf::MessageIds::INCOMING.keys - in_classes.keys ).empty? }
+  Then{ in_classes.all? { |message_id, klass| klass.message_id == message_id } }
 
   Given( :out_classes ){ IB::Messages::Outgoing::Classes }
   Then{  out_classes.is_a? Hash }
-  Then{  out_classes.size == 53 }
+  Then{ ( out_classes.keys - IB::Protobuf::MessageIds::OUTGOING.values ).empty? }
+  Then{ out_classes.all? { |message_id, klass| klass.message_id == message_id } }
 end
 
 describe "Connection tests" do
