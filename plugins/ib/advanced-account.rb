@@ -129,10 +129,10 @@ Example
                        else
                          contract.verify.first
                        end
-    # disable auto-adjust if min_tick is not available
-    auto_adjust =  false if order.contract.contract_detail.nil?
-
     error "No valid contract given" unless order.contract.is_a?(IB::Contract)
+
+    # disable auto-adjust if min_tick is not available
+    auto_adjust = false if order.contract.contract_detail.nil?
 
     ## sending of plain vanilla IB::Bags will fail using account.place, unless a (negative) con-id is provided!
     error "place order: ContractVerification failed. No con_id assigned"  unless qualified_contract[order.contract] or contract.nil?
@@ -382,7 +382,9 @@ This has to be done manually in the provided block
 #   order.local_id = nil  # reset local_id to enable re-using the order-object for placing
     raise IB::SymbolError,"(Preview-) #{order.to_human} is not transmitted properly" if q.closed?
     #order.order_state.forecast  #  return_value
-    returned_order.local_id =  nil
+    preview_local_id = returned_order.local_id
+    orders.delete_if { |stored_order| stored_order.local_id.to_i == preview_local_id.to_i }
+    returned_order.local_id = nil
     returned_order.what_if = false
     returned_order.contract = contract
     returned_order

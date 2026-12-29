@@ -35,7 +35,7 @@ module IB
     def self.fabricate contract, operator, price
       error "Condition Operator has to be \">=\" or \"<=\" " unless ["<=", ">="].include? operator
       self.new  operator: operator,
-                price: price.to_i,
+                price: price.to_f,
                 contract: verify_contract_if_necessary( contract )
     end
 

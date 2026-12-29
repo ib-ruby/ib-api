@@ -27,7 +27,7 @@ module IB
     def self.fabricate contract, operator, change
       error "Condition Operator has to be \">=\" or \"<=\" " unless ["<=", ">="].include? operator
         self.new  operator: operator,
-                  percent_change: change.to_i,
+                  percent_change: change.to_f,
                   contract: verify_contract_if_necessary( contract )
     end
   end

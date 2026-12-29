@@ -3,6 +3,8 @@
 require "main_helper"
 require "stringio"
 
+IB::Connection.new(host: "localhost:1").activate_plugin "order-prototypes"
+
 RSpec.describe IB::Protobuf do
   describe IB::Protobuf::ServerVersions do
     it "uses protobuf only where the official API supports it" do
@@ -296,6 +298,24 @@ RSpec.describe IB::Protobuf do
   end
 
   describe IB::Protobuf::Models do
+    it "maps every order field to its declared protobuf type" do
+      order = IB::Order.new(action: :buy, total_quantity: 100, order_type: :limit,
+        hedge_param: [], discretionary_amount: 0.1,
+        use_price_management_algo: true, include_early: true,
+        conditions_include_early: true, soft_dollar_tier_name: "tier",
+        soft_dollar_tier_value: "value")
+
+      message = described_class.order(order)
+
+      expect(message.hedgeParam).to eq("")
+      expect(message.discretionaryAmt).to eq(0.1)
+      expect(message.usePriceMgmtAlgo).to eq(1)
+      expect(message.includeEarly).to be(true)
+      expect(message.conditionsIncludeEarly).to be(true)
+      expect(message.softDollarTier.to_h).to eq(name: "tier", value: "value")
+      expect { ::Protobuf::Order.decode(message.to_proto) }.not_to raise_error
+    end
+
     it "sends the expiry in the yyyyMM / yyyyMMdd form TWS expects" do
       expiries = [Date.new(2027, 1, 15), Time.new(2027, 1, 15), "2027-01-15", "20270115", "202701"]
       values = expiries.map do |expiry|
@@ -307,7 +327,6 @@ RSpec.describe IB::Protobuf do
     end
 
     it "serializes algo strategies, parameters, and condition flags" do
-      IB::Connection.new(host: "localhost:1").activate_plugin "order-prototypes"
       order = IB::Adaptive.order(
         action: :buy, size: 100, price: 10, tif: :day,
         algo_params: { adaptivePriority: "Patient" },
@@ -351,6 +370,105 @@ RSpec.describe IB::Protobuf do
       expect(serialized[5][:changePercent]).to eq(5.5)
     end
 
+    it "normalizes condition operators, fractional values, and time objects" do
+      time = Time.utc(2026, 12, 31, 23, 59, 59)
+      conditions = [
+        IB::PriceCondition.new(price: 1.25, operator: "<=", conjunction_connection: :and),
+        IB::TimeCondition.new(time: time, operator: 0),
+        IB::MarginCondition.new(percent: 45, operator: :<=),
+        IB::PercentChangeCondition.new(percent_change: 5.5, operator: 1)
+      ]
+
+      serialized = described_class.conditions(conditions)
+
+      expect(serialized[0]).to include(isMore: false, price: 1.25, isConjunctionConnection: true)
+      expect(serialized[1][:isMore]).to be(false)
+      expect(serialized[1][:time]).to eq("20261231 23:59:59")
+      expect(serialized[2]).to include(isMore: false, percent: 45)
+      expect(serialized[3][:isMore]).to be(true)
+      expect(serialized[3][:changePercent]).to eq(5.5)
+      expect { described_class.conditions([IB::MarginCondition.new(percent: 45.5)]) }
+        .to raise_error(ArgumentError, /percent must be an integer/)
+    end
+
+    it "serializes the newer order fields with their official types" do
+      order = IB::Order.new(action: :buy, total_quantity: 100, order_type: :limit,
+        hedge_param: 0.5, use_price_management_algo: true,
+        include_early: true, conditions_include_early: true)
+
+      message = described_class.order(order)
+
+      expect(message.hedgeParam).to eq("0.5")
+      expect(message.usePriceMgmtAlgo).to eq(1)
+      expect(message.includeEarly).to be(true)
+      expect(message.conditionsIncludeEarly).to be(true)
+    end
+
+    it "serializes Pegged-to-Stock as PEG STK" do
+      order = IB::Pegged2Stock.order(action: :buy, size: 100, delta: 0.5, starting_price: 1.0)
+
+      expect(described_class.order(order).orderType).to eq("PEG STK")
+    end
+
+    it "preserves the supplied volatility type" do
+      order = IB::Order.new(action: :buy, total_quantity: 100, order_type: :volatility,
+                            volatility: 25, volatility_type: 1, aux_price: 0.1)
+
+      message = described_class.order(order)
+
+      expect(message.orderType).to eq("VOL")
+      expect(message.volatilityType).to eq(1)
+      expect(message.volatility).to eq(25.0)
+      expect(described_class.order(IB::Order.new(order.attributes.merge(volatility_type: :annual))).volatilityType).to eq(2)
+      expect(described_class.order(IB::Order.new(order.attributes.merge(volatility_type: :daily))).volatilityType).to eq(1)
+    end
+
+    it "fabricates conditions without truncating fractional values" do
+      contract = IB::Stock.new(con_id: 498843743, symbol: "GE", exchange: "SMART", currency: "USD")
+
+      expect(IB::PriceCondition.fabricate(contract, ">=", 12.75).price).to eq(12.75)
+      expect(IB::PercentChangeCondition.fabricate(contract, "<=", "5.5%").percent_change).to eq(5.5)
+    end
+
+    it "serializes pegged, scale, delta-neutral, and soft-dollar fields" do
+      order = IB::Pegged2Benchmark.order(action: :buy, size: 100, tif: :day,
+        starting_price: 1.25, reference_contract_id: 498843743,
+        pegged_change_amount: 0.10, is_pegged_change_amount_decrease: true,
+        reference_change_amount: 0.25, reference_exchange_id: "NYSE",
+        scale_init_level_size: 10, scale_subs_level_size: 5,
+        scale_price_increment: 0.25, scale_price_adjust_value: 0.5,
+        scale_price_adjust_interval: 2, scale_profit_offset: 1.0,
+        scale_auto_reset: true, scale_init_position: 1,
+        scale_init_fill_qty: 2, scale_random_percent: false,
+        delta_neutral_order_type: "NONE", delta_neutral_con_id: 123,
+        delta_neutral_settling_firm: "FIRM", delta_neutral_clearing_account: "CLEAR",
+        delta_neutral_clearing_intent: "IB",
+        soft_dollar_tier_name: "tier", soft_dollar_tier_value: "value")
+
+      message = described_class.order(order)
+      decoded = ::Protobuf::Order.decode(message.to_proto)
+
+      expect(decoded.startingPrice).to eq(1.25)
+      expect(decoded.referenceContractId).to eq(498_843_743)
+      expect(decoded.peggedChangeAmount).to eq(0.10)
+      expect(decoded.isPeggedChangeAmountDecrease).to be(true)
+      expect(decoded.referenceChangeAmount).to eq(0.25)
+      expect(decoded.referenceExchangeId).to eq("NYSE")
+      expect(decoded.scaleInitLevelSize).to eq(10)
+      expect(decoded.scaleSubsLevelSize).to eq(5)
+      expect(decoded.scalePriceIncrement).to eq(0.25)
+      expect(decoded.scalePriceAdjustValue).to eq(0.5)
+      expect(decoded.scalePriceAdjustInterval).to eq(2)
+      expect(decoded.scaleProfitOffset).to eq(1.0)
+      expect(decoded.scaleAutoReset).to be(true)
+      expect(decoded.scaleInitPosition).to eq(1)
+      expect(decoded.scaleInitFillQty).to eq(2)
+      expect(decoded.deltaNeutralSettlingFirm).to eq("FIRM")
+      expect(decoded.deltaNeutralClearingAccount).to eq("CLEAR")
+      expect(decoded.deltaNeutralClearingIntent).to eq("IB")
+      expect(decoded.softDollarTier.to_h).to eq(name: "tier", value: "value")
+    end
+
     it "converts existing project models to official field values" do
       contract = IB::Stock.new(symbol: "GE", exchange: "SMART", currency: "USD")
       order = IB::Order.new(local_id: 42, client_id: 7, side: :buy, total_quantity: 1, order_type: :market, tif: :day)
@@ -374,6 +492,10 @@ RSpec.describe IB::Protobuf do
       expect(message.to_h).not_to have_key(:origin)
       expect(message.to_h).to include(transmit: true)
       expect(message.to_h).not_to have_key(:exemptCode)
+      expect(message.to_h).not_to have_key(:usePriceMgmtAlgo)
+      expect(message.to_h).not_to have_key(:referenceContractId)
+      expect(message.to_h).not_to have_key(:peggedChangeAmount)
+      expect(message.to_h).not_to have_key(:referenceChangeAmount)
       expect(::Protobuf::Order.decode(message.to_proto).to_h).to eq(message.to_h)
     end
   end

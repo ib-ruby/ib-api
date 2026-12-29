@@ -73,6 +73,12 @@ Changelog
 |           | Orders which are recycled from a TWS-answer carry `transmit == false` and
               have to be set to true before re-transmission.
 |           | Version 1054.1 - the version number names the API-release whose protobuf
-              definitions are shipped 
+              definitions are shipped
+
+| 29.12.2026 | **Protobuf order and condition fixes.** Corrected condition conjunction and
+              execution-condition fields, preserved algo and pegged/scale order
+              fields, and fixed volatility types and fractional condition values.
+|           | Added option-chain selection fixes and paper-only integration coverage for
+              order types, algo strategies, conditions, and execution decoding.
 
 

@@ -190,7 +190,14 @@ module IB
       end
 
       def float_or_nil(value)
-        value.to_f if value.is_a?(Numeric) && value != UNSET_DOUBLE
+        return if value.nil?
+        return value.to_f if value.is_a?(Numeric) && value != UNSET_DOUBLE
+        return unless value.is_a?(String) && value.match?(/\A[+-]?(?:\d+(?:\.\d*)?|\.\d+)\z/)
+
+        number = Float(value)
+        number unless number == UNSET_DOUBLE
+      rescue ArgumentError
+        nil
       end
 
       def true_if(value)
@@ -245,16 +252,32 @@ module IB
           faMethod: nonempty(attributes[:fa_method]),
           faPercentage: nonempty(attributes[:fa_percentage]),
           volatility: float_or_nil(attributes[:volatility]),
-          volatilityType: volatility_order ? nonnegative_integer(attributes[:volatility_type]) : nil,
+          volatilityType: volatility_order ? volatility_type(attributes[:volatility_type]) : nil,
           continuousUpdate: true_if(attributes[:continuous_update].to_i != 0),
           referencePriceType: nonnegative_integer(attributes[:reference_price_type]),
           deltaNeutralOrderType: nonempty(attributes[:delta_neutral_order_type]),
           deltaNeutralAuxPrice: float_or_nil(attributes[:delta_neutral_aux_price]),
           deltaNeutralConId: nonnegative_integer(attributes[:delta_neutral_con_id]),
+          deltaNeutralSettlingFirm: nonempty(attributes[:delta_neutral_settling_firm]),
+          deltaNeutralClearingAccount: nonempty(attributes[:delta_neutral_clearing_account]),
+          deltaNeutralClearingIntent: nonempty(attributes[:delta_neutral_clearing_intent]),
           deltaNeutralOpenClose: nonempty(attributes[:delta_neutral_open_close]),
           deltaNeutralShortSale: true_if(attributes[:delta_neutral_short_sale]),
           deltaNeutralShortSaleSlot: nonnegative_integer(attributes[:delta_neutral_short_sale_slot]),
           deltaNeutralDesignatedLocation: nonempty(attributes[:delta_neutral_designated_location]),
+          scaleInitLevelSize: nonnegative_integer(attributes[:scale_init_level_size]),
+          scaleSubsLevelSize: nonnegative_integer(attributes[:scale_subs_level_size]),
+          scalePriceIncrement: float_or_nil(attributes[:scale_price_increment]),
+          scalePriceAdjustValue: float_or_nil(attributes[:scale_price_adjust_value]),
+          scalePriceAdjustInterval: nonnegative_integer(attributes[:scale_price_adjust_interval]),
+          scaleProfitOffset: float_or_nil(attributes[:scale_profit_offset]),
+          scaleAutoReset: true_if(attributes[:scale_auto_reset]),
+          scaleInitPosition: nonnegative_integer(attributes[:scale_init_position]),
+          scaleInitFillQty: nonnegative_integer(attributes[:scale_init_fill_qty]),
+          scaleRandomPercent: true_if(attributes[:scale_random_percent]),
+          scaleTable: nonempty(attributes[:scale_table]),
+          hedgeType: nonempty(attributes[:hedge_type]),
+          hedgeParam: hedge_param(attributes[:hedge_param]),
           algoStrategy: nonempty(attributes[:algo_strategy]),
           algoParams: stringify_map(attributes[:algo_params]),
           algoId: nonempty(attributes[:algo_id]),
@@ -267,6 +290,16 @@ module IB
           designatedLocation: nonempty(attributes[:designated_location]),
           exemptCode: supplied.include?(:exempt_code) ? integer_or_nil(attributes[:exempt_code]) : nil,
           discretionaryAmt: supplied.include?(:discretionary_amount) ? float_or_nil(attributes[:discretionary_amount]) : nil,
+          startingPrice: float_or_nil(attributes[:starting_price]),
+          stockRefPrice: float_or_nil(attributes[:stock_ref_price]),
+          delta: float_or_nil(attributes[:delta]),
+          stockRangeLower: float_or_nil(attributes[:stock_range_lower]),
+          stockRangeUpper: float_or_nil(attributes[:stock_range_upper]),
+          referenceContractId: nonnegative_integer(attributes[:reference_contract_id]),
+          peggedChangeAmount: float_or_nil(attributes[:pegged_change_amount]),
+          isPeggedChangeAmountDecrease: supplied.include?(:is_pegged_change_amount_decrease) ? true_if(attributes[:is_pegged_change_amount_decrease]) : nil,
+          referenceChangeAmount: float_or_nil(attributes[:reference_change_amount]),
+          referenceExchangeId: nonempty(attributes[:reference_exchange_id]),
           optOutSmartRouting: true_if(attributes[:opt_out_smart_routing]),
           notHeld: true_if(attributes[:not_held]),
           solicited: true_if(attributes[:solicided]),
@@ -274,13 +307,34 @@ module IB
           randomizePrice: true_if(attributes[:random_price]),
           modelCode: nonempty(attributes[:model_code]),
           extOperator: nonempty(attributes[:ext_operator]),
+          softDollarTier: if attributes[:soft_dollar_tier_name] || attributes[:soft_dollar_tier_value]
+                            ::Protobuf::SoftDollarTier.new(name: nonempty(attributes[:soft_dollar_tier_name]),
+                                                           value: nonempty(attributes[:soft_dollar_tier_value]),
+                                                           displayName: nonempty(attributes[:soft_dollar_tier_display_name]))
+                          end,
           cashQty: float_or_nil(attributes[:cash_qty]),
+          mifid2DecisionMaker: nonempty(attributes[:mifid_2_decision_maker]),
+          mifid2DecisionAlgo: nonempty(attributes[:mifid_2_decision_algo]),
+          mifid2ExecutionTrader: nonempty(attributes[:mifid_2_execution_maker]),
+          mifid2ExecutionAlgo: nonempty(attributes[:mifid_2_execution_algo]),
           dontUseAutoPriceForHedge: true_if(attributes[:dont_use_auto_price_for_hedge]),
-          isOmsContainer: true_if(attributes[:is_oms_container]),
+          isOmsContainer: true_if(attributes[:is_oms_container] || attributes[:is_O_ms_container]),
           discretionaryUpToLimitPrice: true_if(attributes[:discretionary_up_to_limit_price]),
           autoCancelParent: true_if(attributes[:auto_cancel_parent]),
+          autoCancelDate: nonempty(attributes[:auto_cancel_date]),
+          usePriceMgmtAlgo: if supplied.include?(:use_price_management_algo) && !attributes[:use_price_management_algo].to_s.empty?
+                              true_if(attributes[:use_price_management_algo]) ? 1 : 0
+                            end,
+          duration: nonnegative_integer(attributes[:duration]),
+          postToAts: nonnegative_integer(attributes[:post_to_ats]),
+          advancedErrorOverride: nonempty(attributes[:advanced_order_reject]),
+          manualOrderTime: nonempty(attributes[:manual_order_time]),
           customerAccount: nonempty(attributes[:customer_account]),
           professionalCustomer: true_if(attributes[:professional_account]),
+          includeOvernight: true_if(attributes[:include_overnight]),
+          conditionsIncludeOvernight: true_if(attributes[:conditions_include_overnight]),
+          includeEarly: true_if(attributes[:include_early]),
+          conditionsIncludeEarly: true_if(attributes[:conditions_include_early]),
           conditions: conditions(order.respond_to?(:conditions) ? order.conditions : attributes[:conditions]),
           conditionsIgnoreRth: true_if(attributes[:conditions_ignore_rth]),
           conditionsCancelOrder: true_if(attributes[:conditions_cancel_order])
@@ -303,12 +357,52 @@ module IB
         origin: 0,
         shortSaleSlot: 0,
         exemptCode: -1,
-        discretionaryAmt: 0.0
+        discretionaryAmt: 0.0,
+        referenceContractId: 0,
+        peggedChangeAmount: 0.0,
+        referenceChangeAmount: 0.0
       }.freeze
+
+      def volatility_type(value)
+        case value
+        when :daily, "daily", 1 then 1
+        when :annual, "annual", 2 then 2
+        else nonnegative_integer(value)
+        end
+      end
 
       def nonnegative_integer(value)
         number = integer_or_nil(value)
         number if number && number >= 0
+      end
+
+      def condition_operator(value)
+        case value.to_s
+        when "true", "1", ">=" then true
+        when "false", "0", "<=" then false
+        else value.to_s == ">="
+        end
+      end
+
+      def condition_integer(value)
+        return if value.nil? || value.to_s.empty?
+
+        number = value.is_a?(Numeric) ? value : Float(value)
+        unless number.finite? && number == number.to_i
+          raise ArgumentError, "MarginCondition percent must be an integer for protobuf int32"
+        end
+
+        integer_or_nil(number.to_i)
+      end
+
+      def condition_time(value)
+        return nonempty(value) unless value.respond_to?(:strftime)
+
+        if defined?(DateTime) && value.is_a?(DateTime)
+          value.gmtime.strftime("%Y%m%d %H:%M:%S %Z")
+        else
+          value.strftime("%Y%m%d %H:%M:%S")
+        end
       end
 
       def code(value, type)
@@ -330,15 +424,15 @@ module IB
           fields[:symbol] = nonempty(condition.contract&.symbol)
           fields[:exchange] = nonempty(condition.contract&.primary_exchange) || fields[:exchange]
         else
-          fields[:isMore] = condition.operator.to_s != "<="
+          fields[:isMore] = condition_operator(condition.operator)
           fields[:conId] = positive_or_zero_integer(condition.contract&.con_id)
         end
         case condition
         when IB::PriceCondition
           fields[:price] = float_or_nil(condition.price)
           fields[:triggerMethod] = nonnegative_integer(enum_code(condition.trigger_method, :trigger_method))
-        when IB::TimeCondition then fields[:time] = nonempty(condition.time)
-        when IB::MarginCondition then fields[:percent] = integer_or_nil(condition.percent)
+        when IB::TimeCondition then fields[:time] = condition_time(condition.time)
+        when IB::MarginCondition then fields[:percent] = condition_integer(condition.percent)
         when IB::VolumeCondition then fields[:volume] = integer_or_nil(condition.volume)
         when IB::PercentChangeCondition then fields[:changePercent] = float_or_nil(condition.percent_change)
         end
@@ -357,6 +451,13 @@ module IB
         { "B" => "BUY", "BUY" => "BUY", "S" => "SELL", "SELL" => "SELL" }.fetch(action) { nonempty(action) }
       end
 
+      def hedge_param(value)
+        return if value.nil? || (value.respond_to?(:empty?) && value.empty?)
+
+        value = value.flatten.join("=") if value.is_a?(Array)
+        value.to_s.presence
+      end
+
       def stringify_map(map)
         return {} if map.blank?
 
@@ -368,7 +469,6 @@ module IB
         order_type = fields[:orderType].to_s.upcase
         return ::Protobuf::Order.new(fields) unless %w[VOL VOLATILITY].include?(order_type)
 
-        fields[:volatilityType] = 1 if fields.key?(:volatilityType)
         ::Protobuf::Order.new(fields)
       end
 

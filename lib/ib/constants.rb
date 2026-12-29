@@ -200,7 +200,7 @@ module IB
        'REL' => :pegged_to_primary ,  #    Relative aka Pegged to Primary
        'BOX TOP' => :box_top, #            Box Top
        'PEG MKT' => :pegged_to_market, # Pegged-to-Market
-       'PEG STK' => :pegged_to_market, #   Pegged-to-Stock
+       'PEG STK' => :pegged_to_stock, #   Pegged-to-Stock
        'PEG MID' => :pegged_to_midpoint, # Pegged-to-Midpoint
        'PEG BENCH' => :pegged_to_benchmark, # Pegged-to-Benchmark # Vers. 102
        'PEG BEST' => :pegged_to_best,

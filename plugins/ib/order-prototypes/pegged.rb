@@ -86,7 +86,7 @@ module IB
       class << self
 
     def defaults
-      super.merge order_type: 'PEG STK', tif: :day
+      super.merge order_type: :pegged_to_stock, tif: :day
     end
 
       def requirements

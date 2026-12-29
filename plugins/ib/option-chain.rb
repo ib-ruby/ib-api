@@ -2,6 +2,14 @@ module IB
 
  module OptionChain
 
+  def itm_strikes(groups, right, count)
+    right == :put ? groups[1].first(count) : groups[-1].last(count).reverse
+  end
+
+  def otm_strikes(groups, right, count)
+    right == :put ? groups[-1].last(count).reverse : groups[1].first(count)
+  end
+
   # returns the Option Chain  (monthly options, expiry: third friday)
   # of the contract (if available)
   #
@@ -35,14 +43,7 @@ module IB
           if @option_chain_definition.blank?
             @option_chain_definition = msg.data
           end
-          # override @option_chain_definition if a decent combination of attributes is met
-          # us- options:  use the smart dataset
-          # other options: prefer options of the default trading class
-#          if message[:exchange] == 'SMART'
-#            @option_chain_definition = msg.data
-#            finalize.push(true)
-#          end
-          if message[:trading_class] == symbol
+          if message[:trading_class] == symbol && (exchange.to_s.empty? ? message[:exchange] == "SMART" : message[:exchange] == exchange)
             @option_chain_definition = msg.data
             finalize.push(true)
           end
@@ -55,9 +56,13 @@ module IB
         exchange: c.sec_type == :future ? c.exchange : "", # BOX,CBOE',
         sec_type: c[:sec_type]
 
-      finalize.pop #  wait until data appeared
-
-      ib.unsubscribe sub_sdop, sub_ocd
+      begin
+        Timeout.timeout(15) { finalize.pop }
+      rescue Timeout::Error
+        raise IB::Error, "Timed out requesting option-chain definition for #{symbol}"
+      ensure
+        ib.unsubscribe sub_sdop, sub_ocd
+      end
     else
       Connection.logger.info { "#{to_human} : using cached data" }
     end
@@ -75,11 +80,11 @@ module IB
                                Connection.logger.warn { "#{to_human} :: market price not set – using midpoint of available strikes instead: #{ref_price.to_f}" }
                              end
                              atm_strike = @option_chain_definition[:strikes].min_by { |x| (x - ref_price).abs }
-                             the_grouped_strikes = @option_chain_definition[:strikes].group_by{|e| e <=> atm_strike}
+                             groups = @option_chain_definition[:strikes].group_by { |strike| strike <=> atm_strike }
                              begin
-                               the_strikes = yield the_grouped_strikes
-                               the_strikes.unshift atm_strike unless the_strikes.first == atm_strike    # the first item is the atm-strike
-                               the_strikes
+                               selected = Array(yield groups).flatten.compact
+                               selected << atm_strike
+                               selected.uniq.sort_by { |strike| (strike - atm_strike).abs }
                              rescue
                                Connection.logger.error "#{to_human} :: not enough strikes :#{@option_chain_definition[:strikes].map(&:to_f).join(',')} "
                                []
@@ -136,23 +141,14 @@ module IB
   # return   InTheMoneyOptions
   def itm_options count:  5, right: :put, ref_price: :request, sort: :strike, exchange: ''
     option_chain(  right: right,  ref_price: ref_price, sort: sort, exchange: exchange ) do | chain |
-      if right == :put
-        above_market_price_strikes = chain[1][0..count-1]
-      else
-        below_market_price_strikes = chain[-1][-count..-1].reverse
-      end # branch
+      itm_strikes(chain, right, count)
     end
   end   # def
 
   # return OutOfTheMoneyOptions
   def otm_options count:  5,  right: :put, ref_price: :request, sort: :strike, exchange: ''
     option_chain( right: right, ref_price: ref_price, sort: sort, exchange: exchange ) do | chain |
-      if right == :put
-        #     puts "Chain: #{chain}"
-        below_market_price_strikes = chain[-1][-count..-1].reverse
-      else
-        above_market_price_strikes = chain[1][0..count-1]
-      end
+      otm_strikes(chain, right, count)
     end
   end
  end # module

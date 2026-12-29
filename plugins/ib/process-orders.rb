@@ -41,6 +41,11 @@ Extends IB::Connection
 
       when IB::Messages::Incoming::OpenOrder
         account_data(msg.order.account) do | this_account |
+          if msg.order.what_if
+            this_account.orders.delete_if { |order| order.local_id.to_i == msg.order.local_id.to_i }
+            next
+          end
+
           # first update the contracts
           # make open order equal to IB::Spreads (include negativ con_id)
           msg.contract[:con_id] = -msg.contract.combo_legs.map{|y| y.con_id}.sum  if msg.contract.is_a? IB::Bag

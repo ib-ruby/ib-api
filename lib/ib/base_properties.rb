@@ -145,7 +145,11 @@ Remove all Time-Stamps from the list of Attributes
           when body[:set]
             proc { |value| self[name] = value.send "to_#{body[:set]}" }
           when CODES[name] # property is encoded
-            proc { |value| self[name] = CODES[name][value] || value }
+            proc do |value|
+              code = CODES[name][value] || CODES[name][value.to_s]
+              code ||= CODES[name][value.to_sym] if value.respond_to?(:to_sym)
+              self[name] = code || value
+            end
           else
             proc { |value| self[name] = value } # p name, value;
           end

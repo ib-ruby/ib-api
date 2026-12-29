@@ -119,8 +119,7 @@ describe 'Advanced-Account plugin: transmitting orders' do
     end
 
     it 'does not modify the order-record which is kept in the account' do
-      pending 'preview erases the local_id of the order-record which process-orders has filed in account.orders'
-      expect( account.orders.map(&:local_id) ).not_to include nil
+      expect(account.orders.map(&:local_id)).to eq(@foreign_orders)
     end
   end
 
@@ -346,8 +345,7 @@ describe 'Advanced-Account plugin: transmitting orders' do
   describe 'refused orders' do
 
     it 'raises if a contract cannot be qualified' do
-      pending 'the `No valid contract given` guard is unreachable, order.contract.contract_detail is dereferenced before it'
-      order =  IB::Limit.order( action: :buy, size: 100, price: 100 )
+      order = IB::Limit.order(action: :buy, size: 100, price: 100)
       expect{ account.place_order( order: order,
                contract: IB::Stock.new( symbol: 'N0SuchSymBoL' ) ) }
         .to raise_error IB::Error, /No valid contract given/
@@ -355,8 +353,10 @@ describe 'Advanced-Account plugin: transmitting orders' do
 
     it 'raises if TWS refuses a price which does not fit the min_tick' do
       skip 'no market data for the sample contract' unless reference_price
+      min_tick = @contract.contract_detail.min_tick.to_d
+      skip 'no minimum tick for the sample contract' if min_tick.zero?
       order = IB::Limit.order(action: :buy, size: 100, tif: :day,
-                              price: (reference_price * 0.9).round(3),
+                              price: (reference_price * 0.9) + (min_tick / 2),
                               order_ref: @order_ref)
       rejected = nil
       transmitted = nil
