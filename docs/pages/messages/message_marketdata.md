@@ -53,7 +53,7 @@ The message takes `contract:`, `tick_list:`, `snapshot:`, `regulatory_snapshot:`
 | 258 | Fundamental ratios | 47 |
 | 411 | Realtime historical volatility | 58 |
 
-The complete list is commented in [lib/ib/messages/outgoing/request_market_data.rb](https://github.com/ib-ruby/ib-api/blob/protobuf-api/lib/ib/messages/outgoing/request_market_data.rb), the meaning of the tick-types in the [IB tick type reference](https://interactivebrokers.github.io/tws-api/tick_types.html).
+The complete list is commented in [lib/ib/messages/outgoing/request_market_data.rb](https://github.com/ib-ruby/ib-api/blob/master/lib/ib/messages/outgoing/request_market_data.rb), the meaning of the tick-types in the [IB tick type reference](https://interactivebrokers.github.io/tws-api/tick_types.html).
 
 Subscription is cancelled with `:CancelMarketData`, which only takes the id:
 

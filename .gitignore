@@ -52,3 +52,8 @@ build-iPhoneSimulator/
 .rvmrc
 
 /.qwen/tws-api-reference/
+
+/_site/
+/.jekyll-cache/
+/docs/_site/
+/docs/.jekyll-cache/

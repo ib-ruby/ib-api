@@ -1,4 +1,4 @@
-repository: ib-ruby/ib-doc
+repository: ib-ruby/ib-api
 
 output: web
 # this property is useful for conditional filtering of content that is separate from the PDF.
@@ -12,7 +12,7 @@ site_title: IB-Ruby documentation
 company_name:  IB-Ruby
 # this appears in the footer
 
-github_editme_path: #ib-ruby/ib-doc/blob/gh-pages/
+github_editme_path: ib-ruby/ib-api/blob/master/docs/
 # if you're using Github, provide the basepath to the branch you've created for reviews, following the sample here. if not, leave this value blank.
 
 # gitlab_editme_path: tomjoht/documentation-theme-jekyll/blob/gh-pages/
@@ -31,12 +31,8 @@ exclude:
   - .idea/
   - .gitignore
   - vendor
+  - licenses
 # these are the files and directories that jekyll will exclude from the build
-
-feedback_subject_line: IB-Ruby FeedBack
-
-feedback_email: topofocus@gmail.com
-# used as a contact email for the Feedback link in the top navigation bar
 
 feedback_disable: true
 # if you uncomment the previous line, the Feedback link gets removed
@@ -59,11 +55,6 @@ kramdown:
 
 # filter used to process markdown. note that kramdown differs from github-flavored markdown in some subtle ways
 
-collections:
-  tooltips:
-    output: false
-# collections are declared here. this renders the content in _tooltips and processes it, but doesn't output it as actual files in the output unless you change output to true
-
 defaults:
   -
     scope:
@@ -76,15 +67,6 @@ defaults:
       search: true
       sidebar: home_sidebar
       topnav: topnav
-  -
-    scope:
-      path: ""
-      type: "tooltips"
-    values:
-      layout: "page"
-      search: true
-      tooltip: true
-
   -
     scope:
       path: ""
@@ -103,12 +85,9 @@ sidebars:
 - home_sidebar
 - ibruby_sidebar
 
-description: "Documentation for the IB-Ruby-project"
-# the description is used in the feed.xml file
-
 # needed for sitemap.xml file only
-# url: http://idratherbewriting.com
-baseurl: /ib-doc
+url: https://ib-ruby.github.io
+baseurl: /ib-api
 
 
 github: [metadata]

@@ -8,7 +8,7 @@ search: exclude
   {% for post in site.posts %}
   {% unless post.search == "exclude" %}
   <url>
-    <loc>{{site.url}}{{post.url}}</loc>
+    <loc>{{site.url}}{{ post.url | relative_url }}</loc>
   </url>
   {% endunless %}
   {% endfor %}
@@ -17,7 +17,7 @@ search: exclude
   {% for page in site.pages %}
   {% unless page.search == "exclude" %}
   <url>
-    <loc>{{site.url}}{{ page.url}}</loc>
+    <loc>{{site.url}}{{ page.url | relative_url }}</loc>
   </url>
   {% endunless %}
   {% endfor %}

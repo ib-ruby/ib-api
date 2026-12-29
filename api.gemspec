@@ -30,8 +30,9 @@ Gem::Specification.new do |spec|
 
   # Specify which files should be added to the gem when it is released.
   # The `git ls-files -z` loads the files in the RubyGem that have been added into git.
+  # docs/ is the source of https://ib-ruby.github.io/ib-api/ and is not loadable code.
   spec.files         = Dir.chdir(File.expand_path('..', __FILE__)) do
-    `git ls-files -z`.split("\x0").reject { |f| f.match(%r{^(test|spec|features)/}) } +
+    `git ls-files -z`.split("\x0").reject { |f| f.match(%r{^(test|spec|features|docs)/}) } +
       Dir["lib/ib/protobuf/**/*"].select { |file| File.file?(file) }
   end
   spec.bindir        = "exe"
